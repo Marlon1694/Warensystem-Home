@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
-import { IconCart, IconChart, IconHome, IconScan, IconStock } from './Icons';
+import { Link, NavLink } from 'react-router-dom';
+import { Logo } from './Art';
+import { IconCart, IconChart, IconHome, IconScan, IconSettings, IconStock } from './Icons';
 import { useOverview } from '../api/hooks';
 
 const TABS = [
@@ -16,18 +17,23 @@ interface LayoutProps {
   subtitle?: string;
   actions?: ReactNode;
   leading?: ReactNode;
+  /** Startseite: auf dem Handy steht statt des Titels das App-Zeichen. */
+  home?: boolean;
   children: ReactNode;
 }
 
-export function Layout({ title, subtitle, actions, leading, children }: LayoutProps) {
+export function Layout({ title, subtitle, actions, leading, home = false, children }: LayoutProps) {
   const overview = useOverview();
   const openShoppingItems = overview.data?.shopping_open ?? 0;
 
   return (
-    <div className="app">
+    <div className={home ? 'app app--home' : 'app'}>
       <header className="app__header">
         <div className="app__header-row">
           {leading}
+          {home ? (
+            <span className="brand brand--header"><Logo size={30} /> Warensystem Home</span>
+          ) : null}
           <div className="app__title">
             <h1>{title}</h1>
             {subtitle ? <p className="app__subtitle truncate">{subtitle}</p> : null}
@@ -38,9 +44,17 @@ export function Layout({ title, subtitle, actions, leading, children }: LayoutPr
 
       <main className="app__main">{children}</main>
 
+      {/* Auf dem Handy die Leiste unten, am Rechner die Spalte links. */}
       <nav className="nav" aria-label="Hauptbereiche">
+        <Link to="/" className="brand nav__brand"><Logo size={34} /> Warensystem Home</Link>
+
         {TABS.map(({ to, label, Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className="nav__item">
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={to === '/scannen' ? 'nav__item nav__item--scan' : 'nav__item'}
+          >
             <span className="nav__icon-wrap">
               <Icon size={23} />
               {to === '/einkauf' && openShoppingItems > 0 ? (
@@ -53,6 +67,11 @@ export function Layout({ title, subtitle, actions, leading, children }: LayoutPr
             ) : null}
           </NavLink>
         ))}
+
+        <NavLink to="/einstellungen" className="nav__item nav__settings">
+          <span className="nav__icon-wrap"><IconSettings size={23} /></span>
+          Einstellungen
+        </NavLink>
       </nav>
     </div>
   );

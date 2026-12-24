@@ -58,6 +58,8 @@ export interface StockBatch {
   created_at: string;
   product_name?: string;
   brand?: string | null;
+  image_url?: string | null;
+  category_name?: string | null;
 }
 
 export interface Movement {
@@ -84,6 +86,7 @@ export interface ExpiringBatch {
   location_id: number;
   product_name: string;
   brand: string | null;
+  image_url: string | null;
   quantity: number;
   unit: string;
   best_before: string;
@@ -100,6 +103,7 @@ export interface ShoppingItem {
   product_id: number | null;
   product_name: string | null;
   brand: string | null;
+  image_url: string | null;
   name: string;
   quantity: number;
   unit: string;
@@ -202,6 +206,7 @@ export interface RecentMovement {
   id: number;
   product_id: number;
   product_name: string;
+  image_url: string | null;
   type: MovementType;
   quantity: number;
   unit: string;

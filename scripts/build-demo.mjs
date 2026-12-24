@@ -27,28 +27,7 @@ execFileSync('npx', ['vite', 'build', '--config', 'vite.demo.config.ts'], {
 const css = readFileSync(join(buildDir, 'app.css'), 'utf8');
 const js = readFileSync(join(buildDir, 'app.js'), 'utf8');
 
-/**
- * Die Seite wird eingebettet ausgeliefert und bringt deshalb kein eigenes
- * Grundgerüst mit. Oben, links und rechts setzt die umgebende Seite bereits
- * Randabstände; dort verzichtet die App auf ihre eigenen, damit sie nicht
- * doppelt gezählt werden.
- *
- * Unten nicht: die Navigationsleiste hängt am Bildschirmrand und liegt damit
- * außerhalb dieser Abstände. Sie ist um den Home-Indikator höher, und genau
- * diesen Betrag muss der Inhalt darüber freihalten – sonst verdeckt die
- * Leiste die letzte Zeile.
- */
 const embedStyles = `
-:root {
-  --safe-top: 0px;
-  --safe-left: 0px;
-  --safe-right: 0px;
-}
-
-html, body { height: 100%; }
-body { min-height: 100%; }
-.app { min-height: 100%; }
-
 .demo-note {
   display: flex;
   align-items: center;
@@ -71,11 +50,21 @@ body { min-height: 100%; }
 }
 `;
 
-const page = `<title>Warensystem Home</title>
+// Ohne viewport-fit=cover: die umgebende Seite hält Notch und Home-Indikator
+// selbst frei, env(safe-area-inset-*) ist hier also überall 0.
+const page = `<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warensystem Home</title>
+<meta name="claude:search" content="Klickbare Demo einer Haushalts-Warenwirtschaft mit Beispieldaten: Vorräte, Mindesthaltbarkeit, Einkaufsliste, Barcode-Ablauf und Auswertung. Warmes, grünes Design mit gemalten Lebensmitteln, hell und dunkel, für Handy und Rechner. Auch: Vorratsverwaltung, Pantry-App.">
 <style>
 ${css}
 ${embedStyles}
 </style>
+</head>
+<body>
 
 <p class="demo-note">
   Demo mit Beispieldaten
@@ -87,6 +76,8 @@ ${embedStyles}
 <script type="module">
 ${js}
 </script>
+</body>
+</html>
 `;
 
 mkdirSync(dirname(target), { recursive: true });

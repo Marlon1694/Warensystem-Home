@@ -40,11 +40,11 @@ interface TileInfo {
 
 /** Kennzahlen, die als Kachel angezeigt werden können. */
 export const TILE_CATALOG: Record<TileKey, TileInfo> = {
-  expired:           { label: 'abgelaufen',           tone: 'critical', to: '/bestand?filter=abgelaufen' },
-  expiring_soon:     { label: 'läuft bald ab',        tone: 'warning',  to: '/bestand?filter=bald' },
-  below_min_stock:   { label: 'unter Mindestbestand', tone: 'default',  to: '/bestand?filter=mindestbestand' },
+  expired:           { label: 'Abgelaufen',           tone: 'critical', to: '/bestand?filter=abgelaufen' },
+  expiring_soon:     { label: 'Bald fällig',        tone: 'warning',  to: '/bestand?filter=bald' },
+  below_min_stock:   { label: 'Nachkaufen', tone: 'brand', to: '/bestand?filter=mindestbestand' },
   products_in_stock: { label: 'Artikel im Bestand',   tone: 'brand',    to: '/bestand' },
-  shopping_open:     { label: 'auf der Einkaufsliste', tone: 'default', to: '/einkauf' },
+  shopping_open:     { label: 'Einkaufsliste', tone: 'default', to: '/einkauf' },
   batches:           { label: 'Posten im Lager',      tone: 'default',  to: '/bestand' },
   stock_value:       { label: 'Warenwert',            tone: 'brand',    money: true },
 };
@@ -64,13 +64,13 @@ export const WIDGET_CATALOG: Record<WidgetType, WidgetInfo> = {
   stats: {
     label: 'Kennzahlen',
     description: 'Kacheln mit den Zahlen, die dir wichtig sind.',
-    defaults: { tiles: ['expired', 'expiring_soon', 'below_min_stock', 'products_in_stock'] },
+    defaults: { tiles: ['expired', 'expiring_soon', 'below_min_stock'] },
     repeatable: false,
   },
   expiring: {
     label: 'Bald aufbrauchen',
     description: 'Was abgelaufen ist oder demnächst abläuft, mit Schnellbuchung.',
-    defaults: { limit: 10 },
+    defaults: { limit: 5 },
     repeatable: false,
   },
   locations: {
@@ -116,8 +116,22 @@ export const WIDGET_TYPES = Object.keys(WIDGET_CATALOG) as WidgetType[];
 export const DEFAULT_LAYOUT: Widget[] = [
   { id: 'stats', type: 'stats', options: { ...WIDGET_CATALOG.stats.defaults } },
   { id: 'expiring', type: 'expiring', options: { ...WIDGET_CATALOG.expiring.defaults } },
+  { id: 'shopping', type: 'shopping', options: { ...WIDGET_CATALOG.shopping.defaults } },
   { id: 'locations', type: 'locations', options: {} },
 ];
+
+/**
+ * Vorgabe früherer Fassungen. Wer sie nie angefasst hat, soll die neue sehen;
+ * eine eigene Zusammenstellung bleibt unverändert.
+ */
+const FORMER_DEFAULT = JSON.stringify([
+  { id: 'stats', type: 'stats', options: { tiles: ['expired', 'expiring_soon', 'below_min_stock', 'products_in_stock'] } },
+  { id: 'expiring', type: 'expiring', options: { limit: 10 } },
+  { id: 'locations', type: 'locations', options: {} },
+]);
+
+/** Abschnitte, die auf breiten Bildschirmen in der schmalen Spalte stehen. */
+export const SIDE_WIDGETS: WidgetType[] = ['shopping', 'locations', 'recent', 'note'];
 
 /**
  * Liest die gespeicherte Zusammenstellung. Ist sie beschädigt oder stammt sie
@@ -125,7 +139,7 @@ export const DEFAULT_LAYOUT: Widget[] = [
  * auf die Vorgabe zurück, statt leer zu bleiben.
  */
 export function parseLayout(raw: string | null | undefined): Widget[] {
-  if (!raw) return DEFAULT_LAYOUT;
+  if (!raw || raw === FORMER_DEFAULT) return DEFAULT_LAYOUT;
 
   try {
     const parsed: unknown = JSON.parse(raw);

@@ -22,7 +22,8 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: false,
     cssCodeSplit: false,
-    assetsInlineLimit: 0,
+    // Bilder und Schrift wandern mit in die eine Datei.
+    assetsInlineLimit: 10_000_000,
     rollupOptions: {
       input: fileURLToPath(new URL('./index.demo.html', import.meta.url)),
       output: {

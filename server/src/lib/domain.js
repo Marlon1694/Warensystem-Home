@@ -37,8 +37,9 @@ export const DASHBOARD_TILES = [
  * was bald wegmuss, und zuletzt die Lagerorte als Einstieg in den Bestand.
  */
 export const DEFAULT_DASHBOARD = [
-  { id: 'stats', type: 'stats', options: { tiles: ['expired', 'expiring_soon', 'below_min_stock', 'products_in_stock'] } },
-  { id: 'expiring', type: 'expiring', options: { limit: 10 } },
+  { id: 'stats', type: 'stats', options: { tiles: ['expired', 'expiring_soon', 'below_min_stock'] } },
+  { id: 'expiring', type: 'expiring', options: { limit: 5 } },
+  { id: 'shopping', type: 'shopping', options: { limit: 5 } },
   { id: 'locations', type: 'locations', options: {} },
 ];
 
@@ -152,7 +153,7 @@ export function listExpiring(days) {
   return db().prepare(`
     SELECT
       s.id, s.product_id, s.location_id, s.quantity, s.unit, s.best_before, s.opened,
-      p.name AS product_name, p.brand,
+      p.name AS product_name, p.brand, p.image_url,
       l.name AS location_name, l.kind AS location_kind,
       c.name AS category_name, c.color AS category_color,
       CAST(julianday(s.best_before) - julianday('now', 'start of day') AS INTEGER) AS days_left

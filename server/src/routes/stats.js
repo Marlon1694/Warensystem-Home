@@ -162,6 +162,7 @@ statsRouter.get('/recent', (req, res) => {
     SELECT
       m.id, m.product_id, m.type, m.quantity, m.unit, m.price, m.note, m.created_at,
       p.name  AS product_name,
+      p.image_url,
       c.name  AS category_name,
       c.color AS category_color,
       l.name  AS location_name,

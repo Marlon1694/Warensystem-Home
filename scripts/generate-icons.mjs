@@ -17,7 +17,8 @@ const publicDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'web', 'pu
 const TARGETS = [
   { svg: 'icon.svg', out: 'icon-192.png', size: 192 },
   { svg: 'icon.svg', out: 'icon-512.png', size: 512 },
-  { svg: 'icon.svg', out: 'apple-touch-icon.png', size: 180 },
+  // Vollflächig: iOS rundet selbst und füllt durchsichtige Ecken schwarz.
+  { svg: 'icon-maskable.svg', out: 'apple-touch-icon.png', size: 180 },
   { svg: 'icon-maskable.svg', out: 'icon-maskable-512.png', size: 512 },
 ];
 

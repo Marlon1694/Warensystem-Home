@@ -257,6 +257,23 @@ describe('Haltbarkeit und Auswertung', () => {
     assert.ok(overview.expired >= 1);
   });
 
+  it('liefert das gewählte Bild in allen Listen mit', async () => {
+    const product = (await api('POST', '/api/products', {
+      name: 'Bergkäse', unit: 'Stk', min_stock: 5, image_url: 'bild:kaese',
+    })).body;
+    const location = (await api('GET', '/api/locations')).body[0];
+    await api('POST', '/api/stock/purchase', {
+      product_id: product.id, location_id: location.id, quantity: 1, best_before: '2020-01-01',
+    });
+
+    for (const path of ['/api/stock/expiring', '/api/stock/batches', '/api/shopping', '/api/stats/recent?limit=50']) {
+      const row = (await api('GET', path)).body.find((entry) => entry.product_id === product.id);
+      assert.equal(row?.image_url, 'bild:kaese', path);
+    }
+
+    await api('DELETE', `/api/products/${product.id}?force=1`);
+  });
+
   it('zählt Abfall getrennt vom Verbrauch', async () => {
     const joghurt = (await api('GET', '/api/products?search=Joghurt')).body[0];
     await api('POST', '/api/stock/consume', { product_id: joghurt.id, quantity: 1, type: 'waste' });
@@ -282,7 +299,7 @@ describe('Zusammenstellung der Übersicht', () => {
     const layout = JSON.parse(settings.dashboard_layout);
 
     assert.ok(Array.isArray(layout));
-    assert.deepEqual(layout.map((widget) => widget.type), ['stats', 'expiring', 'locations']);
+    assert.deepEqual(layout.map((widget) => widget.type), ['stats', 'expiring', 'shopping', 'locations']);
   });
 
   it('speichert eine eigene Zusammenstellung', async () => {

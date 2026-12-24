@@ -22,6 +22,13 @@ Lagerorte, Einkaufsliste, „Unter Mindestbestand“, letzte Buchungen, der Best
 eines einzelnen Lagerorts und freie Notizen. Die Zusammenstellung liegt beim
 Haushalt, nicht beim Gerät – sie sieht also auf iPhone und Laptop gleich aus.
 
+**Gemalte Lebensmittel.** Jeder Artikel bekommt anhand seines Namens ein Bild –
+Milch, Käse, Nudeln und zwei Dutzend mehr. Passt es nicht, lässt sich am Artikel
+ein anderes wählen. Die Darstellung folgt hell oder dunkel dem Gerät; ab 1000
+Pixeln Breite steht die Navigation links und die Übersicht zweispaltig.
+
+![Am Rechner](docs/screenshots/desktop.png)
+
 **Lagerorte.** Kühlschrank, Gefrierfach, Vorratskammer, Küche und Keller sind
 vorangelegt. Weitere Orte – Gefriertruhe im Keller, Getränkeregal, Speisekammer –
 lassen sich jederzeit ergänzen und mit passendem Symbol versehen.
@@ -382,7 +389,7 @@ angelegt.
 
 ```bash
 npm run dev         # API auf Port 4000, Oberfläche mit Hot Reload auf 5173
-npm test            # Integrationstests der API
+npm test            # API-Integrationstests und Bildzuordnung
 npm run typecheck   # TypeScript-Prüfung der Oberfläche
 npm run build       # Produktionsbuild der Oberfläche
 npm run build:demo  # Demo-Fassung als einzelne HTML-Datei zum Herzeigen
@@ -406,6 +413,7 @@ web/             Oberfläche: React, TypeScript, Vite, PWA
   src/api/       Zugriff auf die REST-API
   src/pages/     Die fünf Bereiche plus Artikel- und Einstellungsseiten
   src/styles/    Designtokens für hell und dunkel
+  src/assets/    Illustrationen und Schrift (Source Serif 4, OFL)
   src/demo/      Browser-Demo ohne Server (nur zum Herzeigen)
 scripts/         Zertifikat und Symbole erzeugen, Entwicklungsstart, Demo-Build
 deploy/          Installationsskripte für Proxmox und Debian, systemd-Vorlage

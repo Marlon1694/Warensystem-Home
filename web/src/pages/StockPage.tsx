@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { GroceryBag, ProductArt } from '../components/Art';
 import { Layout } from '../components/Layout';
 import {
-  CategoryDot,
   ChipGroup,
   EmptyState,
   ErrorNotice,
@@ -132,10 +132,10 @@ export function StockPage() {
                     className="list__item"
                     onClick={() => navigate(`/artikel/${batch.product_id}`)}
                   >
+                    <ProductArt name={batch.product_name} category={batch.category_name} imageUrl={batch.image_url} />
                     <div className="list__body">
                       <div className="list__title">{batch.product_name}</div>
                       <div className="list__meta">
-                        <CategoryDot color={batch.category_color} />
                         <span className="truncate">{batch.location_name}</span>
                       </div>
                       <div style={{ marginTop: 5 }}>
@@ -155,7 +155,7 @@ export function StockPage() {
           visibleProducts.length === 0 ? (
             <div className="card">
               <EmptyState
-                icon={<IconStock size={30} />}
+                icon={search ? <IconStock size={30} /> : <GroceryBag className="empty__art" />}
                 title={search ? 'Kein Treffer' : 'Noch nichts erfasst'}
                 hint={
                   search
@@ -174,10 +174,10 @@ export function StockPage() {
               {visibleProducts.map((product) => (
                 <li key={product.id}>
                   <Link to={`/artikel/${product.id}`} className="list__item">
+                    <ProductArt name={product.name} category={product.category_name} imageUrl={product.image_url} />
                     <div className="list__body">
                       <div className="list__title">{product.name}</div>
                       <div className="list__meta">
-                        <CategoryDot color={product.category_color} />
                         <span className="truncate">
                           {product.category_name ?? 'Ohne Kategorie'}
                           {product.brand ? ` · ${product.brand}` : ''}

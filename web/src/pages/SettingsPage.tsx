@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { LocationArt } from '../components/Art';
 import { Layout } from '../components/Layout';
 import { Sheet } from '../components/Sheet';
 import { CategoryDot, ChipGroup, ErrorNotice, Field } from '../components/ui';
@@ -11,7 +12,6 @@ import {
   IconSort,
   IconTrash,
   IconUpload,
-  LocationIcon,
 } from '../components/Icons';
 import { useToast } from '../components/Toast';
 import {
@@ -233,7 +233,7 @@ export function SettingsPage() {
           <ul className="list">
             {locations.data?.map((location, index) => (
               <li key={location.id} className="list__item">
-                <LocationIcon kind={location.kind} size={20} style={{ color: 'var(--ink-secondary)' }} />
+                <LocationArt kind={location.kind} />
                 <button
                   type="button"
                   className="list__body"

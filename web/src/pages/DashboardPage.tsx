@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { ErrorNotice } from '../components/ui';
+import { GroceryBag } from '../components/Art';
 import { DashboardWidget } from '../components/dashboard/widgets';
 import { WidgetOptionsSheet } from '../components/dashboard/WidgetOptionsSheet';
 import { AddWidgetSheet } from '../components/dashboard/AddWidgetSheet';
@@ -9,18 +10,17 @@ import {
   IconCheck,
   IconClose,
   IconEdit,
-  IconMoon,
   IconPlus,
   IconRefresh,
   IconSettings,
-  IconSun,
   IconTrash,
 } from '../components/Icons';
 import { useToast } from '../components/Toast';
 import { useLocations, useOverview, useSaveSettings, useSettings } from '../api/hooks';
-import { useTheme } from '../lib/theme';
+import { useWideScreen } from '../lib/media';
 import {
   DEFAULT_LAYOUT,
+  SIDE_WIDGETS,
   createWidget,
   moveWidget,
   parseLayout,
@@ -36,7 +36,7 @@ export function DashboardPage() {
   const locations = useLocations();
   const saveSettings = useSaveSettings();
   const toast = useToast();
-  const { preference, cycle } = useTheme();
+  const wide = useWideScreen();
 
   /** Solange bearbeitet wird, gilt der Entwurf; gespeichert wird erst am Ende. */
   const [draft, setDraft] = useState<Widget[] | null>(null);
@@ -50,6 +50,11 @@ export function DashboardPage() {
   const warnDays = overview.data?.warn_days ?? 5;
   const currency = settings.data?.currency ?? 'EUR';
   const householdName = settings.data?.household_name ?? 'Zuhause';
+
+  // Breite Bildschirme zeigen zwei Spalten. Innerhalb jeder Spalte gilt die
+  // gewählte Reihenfolge; auf dem Handy stehen alle Abschnitte untereinander.
+  const side = wide ? layout.filter((widget) => SIDE_WIDGETS.includes(widget.type)) : [];
+  const columns = [layout.filter((widget) => !side.includes(widget)), side].filter((rows) => rows.length > 0);
 
   function update(next: Widget[]) {
     setDraft(next);
@@ -84,8 +89,9 @@ export function DashboardPage() {
 
   return (
     <Layout
-      title={editing ? 'Anpassen' : householdName}
-      subtitle={editing ? 'Sortieren, einstellen, entfernen' : 'Vorräte im Blick'}
+      home={!editing}
+      title={editing ? 'Anpassen' : 'Übersicht'}
+      subtitle={editing ? 'Sortieren, einstellen, entfernen' : undefined}
       actions={
         editing ? (
           <div className="row" style={{ gap: 'var(--space-1)' }}>
@@ -113,13 +119,7 @@ export function DashboardPage() {
               <IconEdit />
               <span className="visually-hidden">Übersicht anpassen</span>
             </button>
-            <button type="button" className="btn btn--ghost btn--icon" onClick={cycle}>
-              {preference === 'dark' ? <IconMoon /> : <IconSun />}
-              <span className="visually-hidden">
-                Darstellung umschalten (aktuell: {preference === 'system' ? 'automatisch' : preference === 'dark' ? 'dunkel' : 'hell'})
-              </span>
-            </button>
-            <Link to="/einstellungen" className="btn btn--ghost btn--icon">
+            <Link to="/einstellungen" className="btn btn--ghost btn--icon narrow-only">
               <IconSettings />
               <span className="visually-hidden">Einstellungen</span>
             </Link>
@@ -127,71 +127,87 @@ export function DashboardPage() {
         )
       }
     >
-      <div className="stack stack--loose">
+      <div className="stack">
         {settings.isError ? (
           <ErrorNotice error={settings.error} onRetry={() => void settings.refetch()} />
         ) : null}
 
-        {layout.map((widget, index) => (
-          <div key={widget.id}>
-            {editing ? (
-              <div className="widget-edit">
-                <div className="widget-edit__bar">
-                  <span className="widget-edit__name">
-                    {widgetLabel(
-                      widget,
-                      locations.data?.find((row) => row.id === Number(widget.options.location_id))?.name,
-                    )}
-                  </span>
+        {editing ? null : (
+          <section className="hero">
+            <div className="hero__text">
+              <h2>{householdName}</h2>
+              <Link to="/bestand">
+                {overview.data ? `${overview.data.products_in_stock} Artikel im Bestand` : 'Bestand ansehen'}
+              </Link>
+            </div>
+            <GroceryBag className="hero__art" />
+          </section>
+        )}
 
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--small btn--icon"
-                    onClick={() => update(moveWidget(layout, index, -1))}
-                    disabled={index === 0}
-                  >
-                    <span aria-hidden="true">↑</span>
-                    <span className="visually-hidden">Nach oben</span>
-                  </button>
+        {editing ? layout.map((widget, index) => (
+            <div key={widget.id} className="widget-edit">
+              <div className="widget-edit__bar">
+                <span className="widget-edit__name">
+                  {widgetLabel(
+                    widget,
+                    locations.data?.find((row) => row.id === Number(widget.options.location_id))?.name,
+                  )}
+                </span>
 
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--small btn--icon"
-                    onClick={() => update(moveWidget(layout, index, 1))}
-                    disabled={index === layout.length - 1}
-                  >
-                    <span aria-hidden="true">↓</span>
-                    <span className="visually-hidden">Nach unten</span>
-                  </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small btn--icon"
+                  onClick={() => update(moveWidget(layout, index, -1))}
+                  disabled={index === 0}
+                >
+                  <span aria-hidden="true">↑</span>
+                  <span className="visually-hidden">Nach oben</span>
+                </button>
 
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--small btn--icon"
-                    onClick={() => setOptionsFor(widget)}
-                  >
-                    <IconSettings size={17} />
-                    <span className="visually-hidden">Abschnitt einstellen</span>
-                  </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small btn--icon"
+                  onClick={() => update(moveWidget(layout, index, 1))}
+                  disabled={index === layout.length - 1}
+                >
+                  <span aria-hidden="true">↓</span>
+                  <span className="visually-hidden">Nach unten</span>
+                </button>
 
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--small btn--icon"
-                    onClick={() => removeWidget(index)}
-                  >
-                    <IconTrash size={17} />
-                    <span className="visually-hidden">Abschnitt entfernen</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small btn--icon"
+                  onClick={() => setOptionsFor(widget)}
+                >
+                  <IconSettings size={17} />
+                  <span className="visually-hidden">Abschnitt einstellen</span>
+                </button>
 
-                <div className="widget-edit__body">
-                  <DashboardWidget widget={widget} currency={currency} warnDays={warnDays} />
-                </div>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small btn--icon"
+                  onClick={() => removeWidget(index)}
+                >
+                  <IconTrash size={17} />
+                  <span className="visually-hidden">Abschnitt entfernen</span>
+                </button>
               </div>
-            ) : (
-              <DashboardWidget widget={widget} currency={currency} warnDays={warnDays} />
-            )}
+
+              <div className="widget-edit__body">
+                <DashboardWidget widget={widget} currency={currency} warnDays={warnDays} />
+              </div>
+            </div>
+        )) : (
+          <div className={columns.length > 1 ? 'dashboard dashboard--split' : 'dashboard'}>
+            {columns.map((widgets, index) => (
+              <div key={index} className="stack">
+                {widgets.map((widget) => (
+                  <DashboardWidget key={widget.id} widget={widget} currency={currency} warnDays={warnDays} />
+                ))}
+              </div>
+            ))}
           </div>
-        ))}
+        )}
 
         {editing ? (
           <div className="stack stack--tight">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { FoodPicture } from '../components/Art';
 import { Layout } from '../components/Layout';
 import { ErrorNotice, Field, ListSkeleton } from '../components/ui';
 import { IconBack } from '../components/Icons';
@@ -13,6 +14,13 @@ import {
   useUpdateProduct,
 } from '../api/hooks';
 import { parseDecimal } from '../lib/format';
+import {
+  FOOD_KEYS,
+  FOOD_LABELS,
+  chosenIllustration,
+  illustrationFor,
+  illustrationValue,
+} from '../lib/illustration';
 
 interface FormState {
   name: string;
@@ -25,6 +33,7 @@ interface FormState {
   package_size: string;
   default_shelf_life_days: string;
   note: string;
+  image_url: string;
 }
 
 const EMPTY: FormState = {
@@ -38,6 +47,7 @@ const EMPTY: FormState = {
   package_size: '',
   default_shelf_life_days: '',
   note: '',
+  image_url: '',
 };
 
 export function ProductFormPage() {
@@ -83,6 +93,7 @@ export function ProductFormPage() {
       package_size: data.package_size ? String(data.package_size).replace('.', ',') : '',
       default_shelf_life_days: data.default_shelf_life_days ? String(data.default_shelf_life_days) : '',
       note: data.note ?? '',
+      image_url: data.image_url ?? '',
     });
   }, [productId, existing.data]);
 
@@ -104,6 +115,7 @@ export function ProductFormPage() {
       package_size: parseDecimal(form.package_size),
       default_shelf_life_days: form.default_shelf_life_days ? Number(form.default_shelf_life_days) : null,
       note: form.note.trim() || null,
+      image_url: form.image_url || null,
     };
 
     if (!payload.name) {
@@ -125,6 +137,12 @@ export function ProductFormPage() {
       setError(cause instanceof Error ? cause.message : 'Speichern fehlgeschlagen');
     }
   }
+
+  const chosen = chosenIllustration(form.image_url);
+  const automatic = illustrationFor(
+    form.name,
+    categories.data?.find((category) => String(category.id) === form.category_id)?.name,
+  );
 
   const pending = createProduct.isPending || updateProduct.isPending;
 
@@ -274,6 +292,33 @@ export function ProductFormPage() {
               onChange={(event) => update('note', event.target.value)}
             />
           </Field>
+
+          <fieldset className="pictures">
+            <legend className="field__label">Bild</legend>
+            <div className="pictures__row">
+              <button
+                type="button"
+                className="pictures__item"
+                aria-pressed={chosen === null}
+                onClick={() => update('image_url', '')}
+              >
+                {automatic ? <FoodPicture food={automatic} /> : <span className="art art--md art--blank">–</span>}
+                Automatisch
+              </button>
+              {FOOD_KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="pictures__item"
+                  aria-pressed={chosen === key}
+                  onClick={() => update('image_url', illustrationValue(key))}
+                >
+                  <FoodPicture food={key} />
+                  {FOOD_LABELS[key]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
 
           {error ? <ErrorNotice error={new Error(error)} /> : null}
 

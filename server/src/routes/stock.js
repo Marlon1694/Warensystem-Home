@@ -59,10 +59,12 @@ stockRouter.get('/batches', (req, res) => {
   }
 
   const rows = db().prepare(`
-    SELECT s.*, p.name AS product_name, p.brand, l.name AS location_name, l.kind AS location_kind
+    SELECT s.*, p.name AS product_name, p.brand, p.image_url,
+           c.name AS category_name, l.name AS location_name, l.kind AS location_kind
     FROM stock_items s
     JOIN products  p ON p.id = s.product_id
     JOIN locations l ON l.id = s.location_id
+    LEFT JOIN categories c ON c.id = p.category_id
     WHERE ${where.join(' AND ')}
     ORDER BY (s.best_before IS NULL), s.best_before ASC, p.name COLLATE NOCASE
   `).all(...params);

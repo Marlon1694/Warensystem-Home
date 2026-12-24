@@ -1,6 +1,6 @@
 import type { ChangeEvent, ReactNode } from 'react';
 import { IconAlert, IconMinus, IconPlus, IconSearch } from './Icons';
-import { expiryLevel, expiryText, parseDecimal } from '../lib/format';
+import { expiryLevel, expiryShort, expiryText, parseDecimal } from '../lib/format';
 
 /* Formularfeld mit Beschriftung und optionalem Hinweis ---------------------- */
 
@@ -107,14 +107,28 @@ const EXPIRY_BADGE_CLASS = {
   none: 'badge',
 } as const;
 
-export function ExpiryBadge({ bestBefore, warnDays }: { bestBefore: string | null; warnDays: number }) {
+export function ExpiryBadge({
+  bestBefore,
+  warnDays,
+  short = false,
+}: {
+  bestBefore: string | null;
+  warnDays: number;
+  /** Kurzform fürs Zeilenende; vorgelesen wird weiterhin der ganze Satz. */
+  short?: boolean;
+}) {
   const level = expiryLevel(bestBefore, warnDays);
   const text = expiryText(bestBefore);
 
   return (
     <span className={EXPIRY_BADGE_CLASS[level]}>
-      {level === 'expired' || level === 'today' ? <IconAlert size={12} /> : null}
-      {text}
+      {!short && (level === 'expired' || level === 'today') ? <IconAlert size={12} /> : null}
+      {short ? (
+        <>
+          <span aria-hidden="true">{expiryShort(bestBefore)}</span>
+          <span className="visually-hidden">{text}</span>
+        </>
+      ) : text}
     </span>
   );
 }

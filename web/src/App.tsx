@@ -1,5 +1,5 @@
-import { Suspense, lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Suspense, lazy, useLayoutEffect } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { DashboardPage } from './pages/DashboardPage';
 import { StockPage } from './pages/StockPage';
 import { ProductPage } from './pages/ProductPage';
@@ -7,12 +7,24 @@ import { ProductFormPage } from './pages/ProductFormPage';
 import { ShoppingPage } from './pages/ShoppingPage';
 import { StatsPage } from './pages/StatsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { applyStoredTheme } from './lib/theme';
+
+applyStoredTheme();
 
 // Die Barcode-Bibliothek wiegt einige hundert Kilobyte und wird nur beim
 // Scannen gebraucht – deshalb erst dann laden.
 const ScanPage = lazy(() => import('./pages/ScanPage').then((m) => ({ default: m.ScanPage })));
 
 export function App() {
+  const { pathname } = useLocation();
+  const navigation = useNavigationType();
+
+  // Eine neue Seite beginnt oben. Beim Zurückgehen bleibt die Stelle, die der
+  // Browser wiederherstellt.
+  useLayoutEffect(() => {
+    if (navigation !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigation]);
+
   return (
     <Suspense fallback={<div className="app"><main className="app__main"><div className="spinner" /></main></div>}>
       <Routes>

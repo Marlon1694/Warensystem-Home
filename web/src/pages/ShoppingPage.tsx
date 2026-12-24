@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
+import { GroceryBag, ProductArt } from '../components/Art';
 import { Layout } from '../components/Layout';
 import { Sheet } from '../components/Sheet';
-import { CategoryDot, EmptyState, ErrorNotice, Field, ListSkeleton } from '../components/ui';
-import { IconCart, IconCheck, IconPlus, IconTrash } from '../components/Icons';
+import { EmptyState, ErrorNotice, Field, ListSkeleton } from '../components/ui';
+import { IconCheck, IconPlus, IconTrash } from '../components/Icons';
 import { useToast } from '../components/Toast';
 import {
   useAddShoppingItem,
@@ -121,7 +122,7 @@ export function ShoppingPage() {
         {list.data && list.data.length === 0 ? (
           <div className="card">
             <EmptyState
-              icon={<IconCart size={30} />}
+              icon={<GroceryBag className="empty__art" />}
               title="Die Liste ist leer"
               hint="Artikel mit Mindestbestand landen hier automatisch, sobald der Vorrat zur Neige geht."
               action={
@@ -298,23 +299,15 @@ function ShoppingRow({
         type="button"
         onClick={onToggle}
         aria-pressed={item.done}
-        style={{
-          flex: 'none',
-          width: 26,
-          height: 26,
-          display: 'grid',
-          placeItems: 'center',
-          borderRadius: 999,
-          border: `2px solid ${item.done ? 'var(--brand-fill)' : 'var(--line-strong)'}`,
-          background: item.done ? 'var(--brand-fill)' : 'transparent',
-          color: '#fff',
-        }}
+        className="tick"
       >
-        {item.done ? <IconCheck size={15} /> : null}
+        <IconCheck size={16} />
         <span className="visually-hidden">
           {item.done ? `${item.name} wieder als offen markieren` : `${item.name} als erledigt markieren`}
         </span>
       </button>
+
+      <ProductArt name={item.name} category={item.category_name} imageUrl={item.image_url} size="sm" />
 
       <div className="list__body">
         <div
@@ -324,7 +317,6 @@ function ShoppingRow({
           {item.name}
         </div>
         <div className="list__meta">
-          {item.category_color ? <CategoryDot color={item.category_color} /> : null}
           <span className="truncate">
             {formatQuantity(item.quantity, item.unit)}
             {/* Kurzform statt „automatisch (Bestand …)“: auf Handybreite wurde

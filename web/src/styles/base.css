@@ -101,14 +101,13 @@ ul, ol {
   padding-right: calc(var(--space-4) + var(--safe-right));
   background: color-mix(in srgb, var(--plane) 88%, transparent);
   backdrop-filter: saturate(180%) blur(12px);
-  border-bottom: 1px solid var(--line);
 }
 
 .app__header-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 34px;
+  min-height: 44px;
 }
 
 .app__title {
@@ -117,6 +116,11 @@ ul, ol {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+h1 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
 }
 
 .app__subtitle {
@@ -177,11 +181,9 @@ ul, ol {
 }
 
 .section-title h2 {
-  font-size: 0.8125rem;
+  font-size: 1.0625rem;
   font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-secondary);
+  color: var(--brand);
 }
 
 .muted { color: var(--ink-muted); }
@@ -192,4 +194,64 @@ ul, ol {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+/* Auf der Startseite ersetzt das App-Zeichen den Titel, der im Bild steht. */
+.brand--header { flex: 1; }
+.app--home .app__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* --------------------------------------------------------------------- */
+/* Breite Bildschirme: Navigation links, Übersicht zweispaltig             */
+/* --------------------------------------------------------------------- */
+
+@media (min-width: 1000px) {
+  :root {
+    --nav-height: 0px;
+    --sidebar: 236px;
+  }
+
+  .app { padding-left: var(--sidebar); }
+  .app__header { padding-inline: var(--space-6); }
+  .app__header-row { width: 100%; max-width: 860px; margin: 0 auto; }
+  .app__main { max-width: calc(860px + 2 * var(--space-6)); padding-inline: var(--space-6); }
+
+  .app--home .app__header-row { max-width: 1120px; }
+  .app--home .app__main { max-width: calc(1120px + 2 * var(--space-6)); }
+  .app--home .brand--header { display: none; }
+  .app--home .app__title {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .app .narrow-only { display: none; }
+
+  .dashboard--split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app__main > * { animation: page-in 0.28s ease-out; }
+  @keyframes page-in { from { opacity: 0.4; transform: translateY(6px); } }
 }

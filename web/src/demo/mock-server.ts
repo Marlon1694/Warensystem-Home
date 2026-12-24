@@ -731,7 +731,7 @@ const routes: Array<[string, RegExp, Handler]> = [
       min_stock: Number(body.min_stock ?? 0),
       package_size: body.package_size ?? null,
       default_shelf_life_days: body.default_shelf_life_days ?? null,
-      image_url: null,
+      image_url: body.image_url ?? null,
       note: body.note ?? null,
       archived: 0,
     };
@@ -745,7 +745,7 @@ const routes: Array<[string, RegExp, Handler]> = [
     if (!product) throw new ApiFailure(404, 'Artikel nicht gefunden');
 
     for (const key of ['name', 'brand', 'barcode', 'category_id', 'default_location_id', 'unit',
-      'min_stock', 'package_size', 'default_shelf_life_days', 'note', 'archived'] as const) {
+      'min_stock', 'package_size', 'default_shelf_life_days', 'image_url', 'note', 'archived'] as const) {
       if (body[key] !== undefined) product[key] = body[key];
     }
     if (body.unit !== undefined) {
@@ -790,6 +790,7 @@ const routes: Array<[string, RegExp, Handler]> = [
           product_id: batch.product_id,
           location_id: batch.location_id,
           product_name: product?.name ?? '',
+          image_url: product?.image_url ?? null,
           brand: product?.brand ?? null,
           quantity: batch.quantity,
           unit: batch.unit,
@@ -812,7 +813,10 @@ const routes: Array<[string, RegExp, Handler]> = [
       .filter((row) => row.quantity > 0)
       .filter((row) => !location || row.location_id === location)
       .filter((row) => !product || row.product_id === product)
-      .map((batch) => ({ ...decorateBatch(batch), product_name: productOf(batch.product_id)?.name ?? '' }));
+      .map((batch) => ({ ...decorateBatch(batch), product_name: productOf(batch.product_id)?.name ?? '',
+        image_url: productOf(batch.product_id)?.image_url ?? null,
+        category_name: categoryOf(productOf(batch.product_id)?.category_id ?? null)?.name ?? null,
+      }));
   }],
 
   ['POST', /^\/stock\/purchase$/, (_p, body) => {
@@ -901,6 +905,7 @@ const routes: Array<[string, RegExp, Handler]> = [
           ...item,
           done: item.done === 1,
           product_name: product?.name ?? null,
+          image_url: product?.image_url ?? null,
           brand: product?.brand ?? null,
           min_stock: product?.min_stock ?? null,
           current_quantity: view?.total_quantity ?? 0,
@@ -1005,6 +1010,7 @@ const routes: Array<[string, RegExp, Handler]> = [
         return {
           ...movement,
           product_name: product?.name ?? '',
+          image_url: product?.image_url ?? null,
           category_name: category?.name ?? null,
           category_color: category?.color ?? null,
           location_name: locationOf(movement.location_id)?.name ?? null,

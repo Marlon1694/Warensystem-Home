@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { LocationArt, ProductArt } from '../components/Art';
 import { Layout } from '../components/Layout';
 import { BookingSheet, type BookingMode } from '../components/BookingSheet';
 import { BatchSheet } from '../components/BatchSheet';
@@ -11,7 +12,6 @@ import {
   IconMove,
   IconPlus,
   IconTrash,
-  LocationIcon,
 } from '../components/Icons';
 import { useToast } from '../components/Toast';
 import { useDeleteProduct, useOverview, useProduct, useSettings } from '../api/hooks';
@@ -77,7 +77,8 @@ export function ProductPage() {
       {data ? (
         <div className="stack stack--loose">
           <section className="card card--padded">
-            <div className="row row--between">
+            <div className="row">
+              <ProductArt name={data.name} category={data.category_name} imageUrl={data.image_url} size="lg" />
               <div>
                 <p className="stat__value numeric" style={{ fontSize: '2rem' }}>
                   {formatQuantity(data.total_quantity, data.unit)}
@@ -85,15 +86,15 @@ export function ProductPage() {
                 <p className="small secondary">
                   {data.batch_count === 0
                     ? 'Nicht vorrätig'
-                    : `${data.batch_count} ${data.batch_count === 1 ? 'Posten' : 'Posten'} im Lager`}
+                    : `${data.batch_count} Posten im Lager`}
                 </p>
+                {data.category_name ? (
+                  <span className="badge" style={{ marginTop: 6 }}>
+                    <CategoryDot color={data.category_color} />
+                    {data.category_name}
+                  </span>
+                ) : null}
               </div>
-              {data.category_name ? (
-                <span className="badge">
-                  <CategoryDot color={data.category_color} />
-                  {data.category_name}
-                </span>
-              ) : null}
             </div>
 
             {data.below_min_stock ? (
@@ -150,11 +151,7 @@ export function ProductPage() {
                 {data.batches.map((batch) => (
                   <li key={batch.id}>
                     <button type="button" className="list__item" onClick={() => setActiveBatch(batch)}>
-                      <LocationIcon
-                        kind={batch.location_kind}
-                        size={20}
-                        style={{ color: 'var(--ink-secondary)' }}
-                      />
+                      <LocationArt kind={batch.location_kind} />
                       <div className="list__body">
                         <div className="list__title">{batch.location_name}</div>
                         <div style={{ marginTop: 4 }} className="row row--wrap" >

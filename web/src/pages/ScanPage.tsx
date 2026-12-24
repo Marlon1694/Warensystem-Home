@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 import type { IScannerControls } from '@zxing/browser';
+import { ProductArt } from '../components/Art';
 import { Layout } from '../components/Layout';
 import { BookingSheet, type BookingMode } from '../components/BookingSheet';
 import { EmptyState, Field } from '../components/ui';
@@ -206,12 +207,15 @@ export function ScanPage() {
 
             {product ? (
               <>
-                <div>
-                  <h2>{product.name}</h2>
-                  <p className="small secondary">
-                    {product.brand ? `${product.brand} · ` : ''}
-                    Bestand: {formatQuantity(product.total_quantity, product.unit)}
-                  </p>
+                <div className="row">
+                  <ProductArt name={product.name} category={product.category_name} imageUrl={product.image_url} />
+                  <div>
+                    <h2>{product.name}</h2>
+                    <p className="small secondary">
+                      {product.brand ? `${product.brand} · ` : ''}
+                      Bestand: {formatQuantity(product.total_quantity, product.unit)}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="stack stack--tight">

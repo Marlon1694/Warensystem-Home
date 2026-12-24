@@ -1,14 +1,17 @@
-import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { CategoryDot, EmptyState, ExpiryBadge, ListSkeleton } from '../ui';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { LocationArt, ProductArt } from '../Art';
+import { Sheet } from '../Sheet';
+import { EmptyState, ExpiryBadge, ListSkeleton } from '../ui';
 import {
+  IconAlert,
   IconCart,
+  IconChart,
   IconCheck,
   IconChevron,
   IconClock,
   IconStock,
   IconTrash,
-  LocationIcon,
 } from '../Icons';
 import { useToast } from '../Toast';
 import {
@@ -20,6 +23,7 @@ import {
   useProducts,
   useRecentMovements,
   useShoppingList,
+  useUpdateShoppingItem,
 } from '../../api/hooks';
 import { MOVEMENT_LABELS, formatDateTime, formatMoney, formatQuantity } from '../../lib/format';
 import { TILE_CATALOG, type TileKey, type Widget } from '../../lib/dashboard';
@@ -34,7 +38,7 @@ interface WidgetProps {
 /** Überschrift plus Inhalt – alle Abschnitte sehen gleich aus. */
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section>
+    <section className="card panel">
       <div className="section-title">
         <h2>{title}</h2>
         {action}
@@ -43,6 +47,16 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
     </section>
   );
 }
+
+const TILE_ICONS: Record<TileKey, typeof IconAlert> = {
+  expired: IconAlert,
+  expiring_soon: IconClock,
+  below_min_stock: IconCart,
+  products_in_stock: IconStock,
+  shopping_open: IconCart,
+  batches: IconStock,
+  stock_value: IconChart,
+};
 
 function limitOf(widget: Widget, fallback = 5): number {
   const value = Number(widget.options.limit);
@@ -63,9 +77,10 @@ function StatsWidget({ widget, currency }: WidgetProps) {
   }
 
   return (
-    <div className="grid-2">
+    <div className={chosen.length === 4 ? 'tiles tiles--even' : 'tiles'}>
       {chosen.map((key) => {
         const info = TILE_CATALOG[key];
+        const Icon = TILE_ICONS[key];
         const raw = overview.data?.[key];
         const value = typeof raw === 'number'
           ? (info.money ? formatMoney(raw, currency) : String(raw))
@@ -81,7 +96,7 @@ function StatsWidget({ widget, currency }: WidgetProps) {
         const body = (
           <>
             <span className={info.money ? 'stat__value stat__value--money numeric' : 'stat__value numeric'}>
-              {value}
+              <Icon size={20} /> {value}
             </span>
             <span className="stat__label">{info.label}</span>
           </>
@@ -104,13 +119,15 @@ function ExpiringWidget({ widget, warnDays }: WidgetProps) {
   const expiring = useExpiring(days);
   const consume = useConsume();
   const toast = useToast();
-  const navigate = useNavigate();
+  const [asking, setAsking] = useState<ExpiringBatch | null>(null);
 
   const limit = limitOf(widget, 10);
   const effectiveWarnDays = days ?? warnDays;
 
   /** Ganzer Posten in einem Schritt – der Regelfall bei ablaufender Ware. */
   async function bookWholeBatch(batch: ExpiringBatch, type: 'consume' | 'waste') {
+    setAsking(null);
+
     try {
       await consume.mutateAsync({
         product_id: batch.product_id,
@@ -135,13 +152,11 @@ function ExpiringWidget({ widget, warnDays }: WidgetProps) {
       {expiring.isPending ? <ListSkeleton /> : null}
 
       {expiring.data?.length === 0 ? (
-        <div className="card">
-          <EmptyState
+                  <EmptyState
             icon={<IconCheck size={30} />}
             title="Nichts läuft demnächst ab"
             hint="Alle Mindesthaltbarkeitsdaten liegen außerhalb der Vorwarnzeit."
           />
-        </div>
       ) : null}
 
       {expiring.data && expiring.data.length > 0 ? (
@@ -150,59 +165,60 @@ function ExpiringWidget({ widget, warnDays }: WidgetProps) {
             {expiring.data.slice(0, limit).map((batch) => (
               <li key={batch.id}>
                 <div className="list__item">
+                  <Link to={`/artikel/${batch.product_id}`} className="list__link">
+                    <ProductArt name={batch.product_name} category={batch.category_name} imageUrl={batch.image_url} />
+                    <span className="list__body">
+                      <span className="list__title">{batch.product_name}</span>
+                      <span className="list__meta">
+                        <span className="truncate">
+                          {formatQuantity(batch.quantity, batch.unit)} · {batch.location_name}
+                          {batch.opened ? ' · offen' : ''}
+                        </span>
+                      </span>
+                    </span>
+                    <ExpiryBadge short bestBefore={batch.best_before} warnDays={effectiveWarnDays} />
+                  </Link>
+
                   <button
                     type="button"
-                    className="list__body"
-                    style={{ background: 'none', border: 0, padding: 0, textAlign: 'left' }}
-                    onClick={() => navigate(`/artikel/${batch.product_id}`)}
+                    className="tick"
+                    onClick={() => setAsking(batch)}
+                    disabled={consume.isPending}
                   >
-                    <div className="list__title">{batch.product_name}</div>
-                    <div className="list__meta">
-                      <CategoryDot color={batch.category_color} />
-                      <span className="truncate">
-                        {formatQuantity(batch.quantity, batch.unit)} · {batch.location_name}
-                        {batch.opened ? ' · angebrochen' : ''}
-                      </span>
-                    </div>
-                    <div style={{ marginTop: 5 }}>
-                      <ExpiryBadge bestBefore={batch.best_before} warnDays={effectiveWarnDays} />
-                    </div>
+                    <IconCheck size={16} />
+                    <span className="visually-hidden">{batch.product_name} ausbuchen</span>
                   </button>
-
-                  <div className="row" style={{ gap: 'var(--space-1)', flex: 'none' }}>
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--icon"
-                      onClick={() => void bookWholeBatch(batch, 'consume')}
-                      disabled={consume.isPending}
-                      title="Komplett verbraucht"
-                    >
-                      <IconCheck />
-                      <span className="visually-hidden">{batch.product_name} komplett als verbraucht buchen</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--icon"
-                      onClick={() => void bookWholeBatch(batch, 'waste')}
-                      disabled={consume.isPending}
-                      title="Entsorgt"
-                    >
-                      <IconTrash />
-                      <span className="visually-hidden">{batch.product_name} komplett als entsorgt buchen</span>
-                    </button>
-                  </div>
                 </div>
               </li>
             ))}
           </ul>
 
           {expiring.data.length > limit ? (
-            <Link to="/bestand?filter=bald" className="btn btn--block" style={{ marginTop: 'var(--space-2)' }}>
+            <Link to="/bestand?filter=bald" className="panel__more">
               Alle {expiring.data.length} anzeigen
             </Link>
           ) : null}
         </>
       ) : null}
+
+      <Sheet
+        open={asking !== null}
+        onClose={() => setAsking(null)}
+        title={asking?.product_name ?? ''}
+        description={asking ? `${formatQuantity(asking.quantity, asking.unit)} · ${asking.location_name}` : undefined}
+      >
+        {asking ? (
+          <div className="stack stack--tight">
+            <button type="button" className="btn btn--primary btn--block" onClick={() => void bookWholeBatch(asking, 'consume')}>
+              <IconCheck size={18} /> Alles verbraucht
+            </button>
+            <button type="button" className="btn btn--danger btn--block" onClick={() => void bookWholeBatch(asking, 'waste')}>
+              <IconTrash size={18} /> Entsorgt
+            </button>
+            <Link to={`/artikel/${asking.product_id}`} className="btn btn--ghost btn--block">Nur einen Teil buchen</Link>
+          </div>
+        ) : null}
+      </Sheet>
     </Section>
   );
 }
@@ -221,7 +237,7 @@ function LocationsWidget() {
           {locations.data?.map((location) => (
             <li key={location.id}>
               <Link to={`/bestand?ort=${location.id}`} className="list__item">
-                <LocationIcon kind={location.kind} size={22} style={{ color: 'var(--ink-secondary)' }} />
+                <LocationArt kind={location.kind} />
                 <div className="list__body">
                   <div className="list__title">{location.name}</div>
                   {location.note ? (
@@ -250,6 +266,17 @@ function ShoppingWidget({ widget }: WidgetProps) {
   const list = useShoppingList();
   const limit = limitOf(widget);
   const open = list.data?.filter((item) => !item.done) ?? [];
+  const updateItem = useUpdateShoppingItem();
+  const toast = useToast();
+
+  async function tick(id: number, name: string) {
+    try {
+      await updateItem.mutateAsync({ id, done: true });
+      toast.notify(`${name} liegt im Wagen`);
+    } catch (error) {
+      toast.warn(error instanceof Error ? error.message : 'Änderung fehlgeschlagen');
+    }
+  }
 
   return (
     <Section
@@ -257,28 +284,31 @@ function ShoppingWidget({ widget }: WidgetProps) {
       action={<Link to="/einkauf" className="small">Öffnen</Link>}
     >
       {list.isPending ? <ListSkeleton rows={3} /> : open.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={<IconCart size={28} />} title="Nichts offen" />
-        </div>
+                  <EmptyState icon={<IconCart size={28} />} title="Nichts offen" />
       ) : (
         <ul className="list">
           {open.slice(0, limit).map((item) => (
-            <li key={item.id} className="list__item">
-              <CategoryDot color={item.category_color} />
-              <div className="list__body">
-                <div className="list__title">{item.name}</div>
-                {item.source === 'auto' ? (
-                  <div className="list__meta"><span className="truncate">automatisch ergänzt</span></div>
-                ) : null}
-              </div>
-              <span className="list__value">{formatQuantity(item.quantity, item.unit)}</span>
+            <li key={item.id}>
+              <button
+                type="button"
+                className="list__item list__item--slim"
+                onClick={() => void tick(item.id, item.name)}
+                disabled={updateItem.isPending}
+              >
+                <span className="checkbox" aria-hidden="true" />
+                <span className="list__body">
+                  <span className="list__title">{item.name}</span>
+                  <span className="visually-hidden">in den Wagen legen</span>
+                </span>
+                <span className="list__value list__value--quiet">{formatQuantity(item.quantity, item.unit)}</span>
+              </button>
             </li>
           ))}
         </ul>
       )}
 
       {open.length > limit ? (
-        <Link to="/einkauf" className="btn btn--block" style={{ marginTop: 'var(--space-2)' }}>
+        <Link to="/einkauf" className="panel__more">
           Alle {open.length} anzeigen
         </Link>
       ) : null}
@@ -298,15 +328,13 @@ function LowStockWidget({ widget }: WidgetProps) {
   return (
     <Section title="Unter Mindestbestand">
       {products.isPending ? <ListSkeleton rows={3} /> : low.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={<IconCheck size={28} />} title="Alle Mindestbestände erfüllt" />
-        </div>
+                  <EmptyState icon={<IconCheck size={28} />} title="Alle Mindestbestände erfüllt" />
       ) : (
         <ul className="list">
           {low.slice(0, limit).map((product) => (
             <li key={product.id}>
               <Link to={`/artikel/${product.id}`} className="list__item">
-                <CategoryDot color={product.category_color} />
+                <ProductArt name={product.name} category={product.category_name} imageUrl={product.image_url} />
                 <div className="list__body">
                   <div className="list__title">{product.name}</div>
                   <div className="list__meta">
@@ -323,7 +351,7 @@ function LowStockWidget({ widget }: WidgetProps) {
       )}
 
       {low.length > limit ? (
-        <Link to="/bestand?filter=mindestbestand" className="btn btn--block" style={{ marginTop: 'var(--space-2)' }}>
+        <Link to="/bestand?filter=mindestbestand" className="panel__more">
           Alle {low.length} anzeigen
         </Link>
       ) : null}
@@ -342,15 +370,13 @@ function RecentWidget({ widget }: WidgetProps) {
   return (
     <Section title="Letzte Buchungen">
       {recent.isPending ? <ListSkeleton rows={3} /> : recent.data?.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={<IconClock size={28} />} title="Noch nichts gebucht" />
-        </div>
+                  <EmptyState icon={<IconClock size={28} />} title="Noch nichts gebucht" />
       ) : (
         <ul className="list">
           {recent.data?.map((movement) => (
             <li key={movement.id}>
               <Link to={`/artikel/${movement.product_id}`} className="list__item">
-                <CategoryDot color={movement.category_color} />
+                <ProductArt name={movement.product_name} category={movement.category_name} imageUrl={movement.image_url} />
                 <div className="list__body">
                   <div className="list__title">{movement.product_name}</div>
                   <div className="list__meta">
@@ -398,14 +424,13 @@ function LocationStockWidget({ widget, warnDays }: WidgetProps) {
       action={<Link to={`/bestand?ort=${locationId}`} className="small">Alle anzeigen</Link>}
     >
       {batches.isPending ? <ListSkeleton rows={3} /> : batches.data?.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={<IconStock size={28} />} title="Hier liegt gerade nichts" />
-        </div>
+                  <EmptyState icon={<IconStock size={28} />} title="Hier liegt gerade nichts" />
       ) : (
         <ul className="list">
           {batches.data?.slice(0, limit).map((batch) => (
             <li key={batch.id}>
               <Link to={`/artikel/${batch.product_id}`} className="list__item">
+                <ProductArt name={batch.product_name ?? ''} category={batch.category_name} imageUrl={batch.image_url} />
                 <div className="list__body">
                   <div className="list__title">{batch.product_name}</div>
                   <div style={{ marginTop: 4 }}>
@@ -433,7 +458,7 @@ function NoteWidget({ widget }: WidgetProps) {
 
   return (
     <Section title={title}>
-      <div className="card card--padded">
+      <div className="panel__text">
         {text ? (
           <p style={{ whiteSpace: 'pre-wrap' }}>{text}</p>
         ) : (

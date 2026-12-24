@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -16,6 +16,19 @@ function apply(preference: ThemePreference) {
 }
 
 /**
+ * Gespeicherte Auswahl beim Start anwenden, bevor etwas gezeichnet wird. Sonst
+ * gälte sie erst, nachdem eine Seite mit Umschalter offen war.
+ */
+export function applyStoredTheme() {
+  try {
+    const stored = read();
+    if (stored !== 'system') apply(stored);
+  } catch {
+    // Kein Zugriff auf den Speicher: es bleibt bei der Vorgabe des Geräts.
+  }
+}
+
+/**
  * Hell/dunkel folgt standardmäßig dem Gerät. Eine bewusste Auswahl gewinnt und
  * bleibt auf diesem Gerät gespeichert.
  */
@@ -28,7 +41,12 @@ export function useTheme() {
     }
   });
 
+  // Der erste Durchlauf entspricht dem Start, dort ist schon alles gesetzt.
+  const started = useRef(preference);
+
   useEffect(() => {
+    if (started.current === preference) return;
+    started.current = preference;
     apply(preference);
     try {
       if (preference === 'system') localStorage.removeItem(STORAGE_KEY);
@@ -38,9 +56,5 @@ export function useTheme() {
     }
   }, [preference]);
 
-  const cycle = useCallback(() => {
-    setPreference((current) => (current === 'system' ? 'light' : current === 'light' ? 'dark' : 'system'));
-  }, []);
-
-  return { preference, setPreference, cycle };
+  return { preference, setPreference };
 }

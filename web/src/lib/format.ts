@@ -60,6 +60,18 @@ export function expiryText(bestBefore: string | null): string {
   return `bis ${formatDate(bestBefore)}`;
 }
 
+/** Kurzform für die Plakette am Zeilenende. */
+export function expiryShort(bestBefore: string | null): string {
+  if (!bestBefore) return 'ohne MHD';
+  const days = daysUntil(bestBefore);
+  if (days < -1) return `Seit ${Math.abs(days)} Tagen`;
+  if (days === -1) return 'Seit gestern';
+  if (days === 0) return 'Heute';
+  if (days === 1) return 'Morgen';
+  if (days <= 31) return `In ${days} Tagen`;
+  return formatDate(bestBefore);
+}
+
 export const LOCATION_LABELS: Record<LocationKind, string> = {
   fridge: 'Kühlschrank',
   freezer: 'Gefrierfach',

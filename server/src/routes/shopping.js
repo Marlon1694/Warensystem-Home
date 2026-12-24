@@ -25,6 +25,7 @@ shoppingRouter.get('/', (req, res) => {
       i.*,
       p.name  AS product_name,
       p.brand,
+      p.image_url,
       p.min_stock,
       c.name  AS category_name,
       c.color AS category_color,
