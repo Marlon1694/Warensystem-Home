@@ -415,7 +415,7 @@ button.list__item:active, a.list__item:active { background: var(--surface-sunken
 }
 
 .nav__item[aria-current='page'] { color: var(--brand); }
-.nav__brand, .nav__settings { display: none; }
+.nav__brand, .nav__settings, .nav__extra { display: none; }
 
 /* Scannen ist der häufigste Griff im Vorratsraum und steht deshalb hervor. */
 .nav__item--scan,
@@ -949,7 +949,215 @@ span.list__body, span.list__title { display: block; }
   .nav__icon-wrap:has(.nav__badge) { position: static; }
   .nav__badge { top: 50%; right: 14px; left: auto; margin: -9px 0 0; }
 
+  .nav__extra { display: flex; }
   .nav__settings { display: flex; margin-top: auto; }
 
   .toast { left: calc(var(--sidebar) + var(--space-4)); }
 }
+
+/* --------------------------------------------------------------------- */
+/* Erweiterungen: Schnellzugriff, Kochen, Einräumen, Etiketten            */
+/* --------------------------------------------------------------------- */
+
+.icon__tone { opacity: 0.2; }
+.nav__item--scan .icon__tone { opacity: 0.28; }
+
+.btn--tint { background: var(--brand-tint); border-color: var(--brand-tint); color: var(--brand); flex: none; }
+
+.toast { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+.toast__undo {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin: -6px -8px -6px 0;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+  font-weight: 650;
+}
+
+.quick { display: flex; gap: var(--space-2); }
+
+.quick a {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 52px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-low);
+  color: var(--brand);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.quick a:active { background: var(--surface-sunken); }
+
+.list__done { flex: none; color: var(--good-ink); }
+.tick--on { background: var(--brand-fill); border-color: var(--brand-fill); color: var(--on-brand); }
+.tick:disabled { opacity: 0.4; }
+
+.ingredient {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.ingredient .list__title, .list__body > .list__title { display: block; }
+.ingredient .badge { flex: none; }
+
+.recipe-image {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-tint);
+  color: var(--brand);
+  object-fit: cover;
+}
+
+.recipe-image--large { width: 100%; height: clamp(150px, 42vw, 280px); border-radius: var(--radius-lg); }
+
+.cooked { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.cooked .list__body { flex: 1 1 130px; }
+.cooked__amount { display: flex; align-items: center; gap: var(--space-2); width: 216px; }
+
+.viewfinder {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  max-height: 46dvh;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #10150f;
+}
+
+.viewfinder[hidden] { display: none; }
+.viewfinder--date { aspect-ratio: 16 / 10; }
+.viewfinder video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.viewfinder__frame {
+  position: relative;
+  width: 78%;
+  height: 42%;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  border-radius: 14px;
+  box-shadow: 0 0 0 2000px rgba(0, 0, 0, 0.32);
+}
+
+.viewfinder--date .viewfinder__frame { width: 84%; height: 30%; }
+.viewfinder__note { position: absolute; bottom: 12px; color: #fff; font-size: 0.8125rem; }
+
+.date-read {
+  padding: var(--space-5) 0;
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  text-align: center;
+}
+
+.switch { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); cursor: pointer; }
+.switch .list__body > span { display: block; }
+.switch__label { font-weight: 600; }
+.switch input { position: absolute; opacity: 0; }
+
+.switch__track {
+  flex: none;
+  position: relative;
+  width: 50px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background 0.16s ease;
+}
+
+.switch__track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.16s ease;
+}
+
+.switch input:checked + .switch__track { background: var(--brand-fill); }
+.switch input:checked + .switch__track::after { transform: translateX(20px); }
+.switch input:focus-visible + .switch__track { outline: 3px solid var(--brand-ring); outline-offset: 2px; }
+
+.steps { display: grid; gap: var(--space-2); padding-left: 1.3em; list-style: decimal; font-size: 0.9375rem; }
+code { font-size: 0.875em; overflow-wrap: anywhere; }
+
+.code {
+  max-height: 260px;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  font-size: 0.75rem;
+}
+
+/* Etiketten sind Papier: immer schwarz auf weiß. */
+.labels { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-3); margin-top: var(--space-4); }
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  height: 29mm;
+  padding: 2.5mm;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 2mm;
+  background: #fff;
+  color: #000;
+  font-size: 9.5pt;
+  line-height: 1.25;
+}
+
+.label svg { flex: none; width: 23mm; height: 23mm; }
+.label div { min-width: 0; }
+.label span { display: block; }
+.label strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 11.5pt; line-height: 1.15; }
+
+@media print {
+  body { background: #fff; }
+  .app { display: block; min-height: 0; padding: 0; }
+  .app__header, .nav, .toast, .no-print { display: none !important; }
+  .app__main { max-width: none; padding: 0; }
+  .labels { margin: 0; gap: 3mm; }
+  .labels--a4 { grid-template-columns: repeat(2, 1fr); }
+  .labels--a4 .label { border: 0.2mm dashed #999; break-inside: avoid; }
+  .labels--roll { display: block; }
+  .labels--roll .label { width: 62mm; border: 0; border-radius: 0; break-after: page; }
+  .labels--roll .label:last-child { break-after: auto; }
+}
+
+span.tick:not(.tick--on) { border-color: var(--line-strong); color: transparent; }
+.list__icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--brand-tint); color: var(--brand); }
+.switch { flex: 1; min-width: 0; }
+
+/* Über einem offenen Blatt rückt die Meldung nach oben, weg von den Knöpfen. */
+body:has(.sheet) .toast { top: calc(var(--safe-top) + var(--space-3)); bottom: auto; }
+.cooked__amount .small { width: 26px; }

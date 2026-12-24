@@ -7,6 +7,10 @@ import { ProductFormPage } from './pages/ProductFormPage';
 import { ShoppingPage } from './pages/ShoppingPage';
 import { StatsPage } from './pages/StatsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { CookingPage } from './pages/CookingPage';
+import { RecipePage } from './pages/RecipePage';
+import { MealieSettingsPage } from './pages/MealieSettingsPage';
+import { HomeAssistantPage } from './pages/HomeAssistantPage';
 import { applyStoredTheme } from './lib/theme';
 
 applyStoredTheme();
@@ -14,6 +18,9 @@ applyStoredTheme();
 // Die Barcode-Bibliothek wiegt einige hundert Kilobyte und wird nur beim
 // Scannen gebraucht – deshalb erst dann laden.
 const ScanPage = lazy(() => import('./pages/ScanPage').then((m) => ({ default: m.ScanPage })));
+
+const PutAwayPage = lazy(() => import('./pages/PutAwayPage').then((m) => ({ default: m.PutAwayPage })));
+const LabelsPage = lazy(() => import('./pages/LabelsPage').then((m) => ({ default: m.LabelsPage })));
 
 export function App() {
   const { pathname } = useLocation();
@@ -37,6 +44,12 @@ export function App() {
         <Route path="/einkauf" element={<ShoppingPage />} />
         <Route path="/auswertung" element={<StatsPage />} />
         <Route path="/einstellungen" element={<SettingsPage />} />
+        <Route path="/einstellungen/mealie" element={<MealieSettingsPage />} />
+        <Route path="/einstellungen/home-assistant" element={<HomeAssistantPage />} />
+        <Route path="/einraeumen" element={<PutAwayPage />} />
+        <Route path="/etiketten" element={<LabelsPage />} />
+        <Route path="/kochen" element={<CookingPage />} />
+        <Route path="/kochen/:slug" element={<RecipePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>

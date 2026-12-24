@@ -11,11 +11,13 @@ import {
   IconEdit,
   IconMove,
   IconPlus,
+  IconTag,
   IconTrash,
 } from '../components/Icons';
 import { useToast } from '../components/Toast';
 import { useDeleteProduct, useOverview, useProduct, useSettings } from '../api/hooks';
 import { MOVEMENT_LABELS, formatDateTime, formatMoney, formatQuantity } from '../lib/format';
+import { useFeatures } from '../lib/features';
 import type { StockBatch } from '../types';
 
 export function ProductPage() {
@@ -28,6 +30,7 @@ export function ProductPage() {
   const deleteProduct = useDeleteProduct();
   const toast = useToast();
   const navigate = useNavigate();
+  const features = useFeatures();
 
   const [booking, setBooking] = useState<BookingMode | null>(null);
   const [activeBatch, setActiveBatch] = useState<StockBatch | null>(null);
@@ -137,6 +140,11 @@ export function ProductPage() {
           <section aria-labelledby="batches-heading">
             <div className="section-title">
               <h2 id="batches-heading">Posten im Lager</h2>
+              {features.labels && data.batches.length > 0 ? (
+                <Link to={`/etiketten?artikel=${data.id}`} className="btn btn--ghost btn--small">
+                  <IconTag size={16} /> Etikett
+                </Link>
+              ) : null}
             </div>
 
             {data.batches.length === 0 ? (
@@ -183,6 +191,9 @@ export function ProductPage() {
                 label="Übliche Haltbarkeit"
                 value={data.default_shelf_life_days ? `${data.default_shelf_life_days} Tage` : 'nicht gesetzt'}
               />
+              {data.after_opening_days ? (
+                <DetailRow label="Nach dem Öffnen" value={`${data.after_opening_days} ${data.after_opening_days === 1 ? 'Tag' : 'Tage'}`} />
+              ) : null}
               <DetailRow label="Barcode" value={data.barcode ?? 'nicht hinterlegt'} />
               {data.note ? <DetailRow label="Notiz" value={data.note} /> : null}
             </div>

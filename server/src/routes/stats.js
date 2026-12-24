@@ -223,3 +223,35 @@ statsRouter.get('/waste', (req, res) => {
     by_category: byCategory.map((row) => ({ ...row, value: round3(row.value) })),
   });
 });
+
+/**
+ * Vorschlag für den Mindestbestand: was in einer Woche verbraucht wird. Erst ab
+ * drei Buchungen über mindestens drei Wochen – vorher wäre es geraten.
+ */
+statsRouter.get('/min-stock', (req, res) => {
+  const rows = db().prepare(`
+    SELECT p.id, p.name, p.unit, p.min_stock, p.package_size, p.image_url, c.name AS category_name,
+           COUNT(*) AS bookings, SUM(ABS(m.quantity)) AS used,
+           julianday('now') - julianday(MIN(m.created_at)) AS days
+    FROM movements m
+    JOIN products p ON p.id = m.product_id
+    LEFT JOIN categories c ON c.id = p.category_id
+    WHERE m.type = 'consume' AND p.archived = 0 AND substr(m.created_at, 1, 10) >= ?
+    GROUP BY p.id
+  `).all(startDate(90));
+
+  res.json(rows.map(suggestMinStock).filter(Boolean)
+    .sort((a, b) => b.weekly / b.suggested - a.weekly / a.suggested || a.name.localeCompare(b.name, 'de')));
+});
+
+export function suggestMinStock(row) {
+  if (row.bookings < 3 || row.days < 21) return null;
+
+  const weekly = (row.used / row.days) * 7;
+  const step = row.package_size ?? ({ g: 100, ml: 100, kg: 0.5, l: 1 }[row.unit] ?? 1);
+  const suggested = round3(Math.max(1, Math.ceil(round3(weekly / step))) * step);
+  if (suggested === row.min_stock) return null;
+
+  const { id, name, unit, min_stock, image_url, category_name } = row;
+  return { id, name, unit, min_stock, image_url, category_name, weekly: round3(weekly), suggested };
+}

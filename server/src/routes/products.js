@@ -11,6 +11,7 @@ import {
 } from '../lib/domain.js';
 import {
   optionalBoolean,
+  optionalEnum,
   optionalInteger,
   optionalNumber,
   optionalText,
@@ -42,6 +43,15 @@ function readReference(body, field, table, label) {
   const value = optionalInteger(body, field, { min: 1 });
   if (value !== null) requireRow(table, value, label);
   return value;
+}
+
+/** Inhalt einer Einheit, z. B. 250 g je Stück. Nur vollständig sinnvoll. */
+function readContent(body) {
+  const amount = optionalNumber(body, 'content_amount', { min: 0.001 });
+  const unit = optionalEnum(body, 'content_unit', ['g', 'ml', 'Stk']);
+  return amount && unit
+    ? { content_amount: amount, content_unit: unit }
+    : { content_amount: null, content_unit: null };
 }
 
 productsRouter.get('/', (req, res) => {
@@ -91,6 +101,8 @@ productsRouter.post('/', (req, res) => {
     min_stock: optionalNumber(req.body, 'min_stock', { min: 0 }) ?? 0,
     package_size: optionalNumber(req.body, 'package_size', { min: 0.001 }),
     default_shelf_life_days: optionalInteger(req.body, 'default_shelf_life_days', { min: 1, max: 3650 }),
+    after_opening_days: optionalInteger(req.body, 'after_opening_days', { min: 1, max: 3650 }),
+    ...readContent(req.body),
     image_url: optionalText(req.body, 'image_url', { max: 500 }),
     note: optionalText(req.body, 'note', { max: 1000 }),
   });
@@ -118,6 +130,10 @@ productsRouter.patch('/:id', (req, res) => {
     default_shelf_life_days: 'default_shelf_life_days' in body
       ? optionalInteger(body, 'default_shelf_life_days', { min: 1, max: 3650 })
       : undefined,
+    after_opening_days: 'after_opening_days' in body
+      ? optionalInteger(body, 'after_opening_days', { min: 1, max: 3650 })
+      : undefined,
+    ...('content_amount' in body ? readContent(body) : {}),
     image_url: 'image_url' in body ? optionalText(body, 'image_url', { max: 500 }) : undefined,
     note: 'note' in body ? optionalText(body, 'note', { max: 1000 }) : undefined,
     archived: 'archived' in body ? optionalBoolean(body, 'archived') : undefined,

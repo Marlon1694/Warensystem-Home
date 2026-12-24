@@ -50,15 +50,19 @@ interface SeedProduct {
   minStock?: number;
   packageSize?: number;
   shelfLife?: number;
+  /** Tage nach dem Öffnen. */
+  afterOpening?: number;
+  /** Inhalt je Einheit in Gramm. */
+  content?: number;
   batches: SeedBatch[];
 }
 
 export const PRODUCTS: SeedProduct[] = [
-  { name: 'Vollmilch 3,5 %', brand: 'Weihenstephan', barcode: '4008452010002', category: 2, location: 1, unit: 'l', minStock: 3, shelfLife: 9,
+  { name: 'Vollmilch 3,5 %', brand: 'Weihenstephan', barcode: '4008452010002', category: 2, location: 1, unit: 'l', minStock: 3, shelfLife: 9, afterOpening: 3,
     batches: [{ location: 1, quantity: 1, bestBefore: isoInDays(2), price: 1.29, opened: true }, { location: 1, quantity: 1, bestBefore: isoInDays(8), price: 1.29 }] },
-  { name: 'Butter', brand: 'Kerrygold', barcode: '5011038001414', category: 2, location: 1, unit: 'Stk', minStock: 2,
+  { name: 'Butter', brand: 'Kerrygold', barcode: '5011038001414', category: 2, location: 1, unit: 'Stk', minStock: 2, content: 250,
     batches: [{ location: 1, quantity: 1, bestBefore: isoInDays(-3), price: 2.79 }] },
-  { name: 'Naturjoghurt', brand: 'Andechser', category: 2, location: 1, unit: 'Stk', minStock: 4,
+  { name: 'Naturjoghurt', brand: 'Andechser', category: 2, location: 1, unit: 'Stk', minStock: 4, content: 150,
     batches: [{ location: 1, quantity: 3, bestBefore: isoInDays(1), price: 2.97 }] },
   { name: 'Gouda am Stück', category: 2, location: 1, unit: 'g',
     batches: [{ location: 1, quantity: 280, bestBefore: isoInDays(13), price: 3.2, opened: true }] },
@@ -72,11 +76,11 @@ export const PRODUCTS: SeedProduct[] = [
     batches: [{ location: 2, quantity: 2, bestBefore: isoInDays(208), price: 2.98 }] },
   { name: 'Blattspinat', brand: 'Iglo', category: 5, location: 2, unit: 'Pck', minStock: 1,
     batches: [{ location: 2, quantity: 1, bestBefore: isoInDays(178), price: 1.79 }] },
-  { name: 'Spaghetti', brand: 'Barilla', barcode: '8076809513753', category: 6, location: 3, unit: 'Pck', minStock: 3,
+  { name: 'Spaghetti', brand: 'Barilla', barcode: '8076809513753', category: 6, location: 3, unit: 'Pck', minStock: 3, content: 500,
     batches: [{ location: 3, quantity: 4, bestBefore: isoInDays(398), price: 4.76 }] },
-  { name: 'Passierte Tomaten', brand: 'Mutti', category: 6, location: 3, unit: 'Flasche', minStock: 4,
+  { name: 'Passierte Tomaten', brand: 'Mutti', category: 6, location: 3, unit: 'Flasche', minStock: 4, content: 700, afterOpening: 4,
     batches: [{ location: 3, quantity: 4, bestBefore: isoInDays(498), price: 4.36 }] },
-  { name: 'Kidneybohnen', category: 6, location: 3, unit: 'Dose', minStock: 3,
+  { name: 'Kidneybohnen', category: 6, location: 3, unit: 'Dose', minStock: 3, content: 400,
     batches: [{ location: 3, quantity: 4, bestBefore: isoInDays(598), price: 3.56 }] },
   { name: 'Basmatireis', category: 6, location: 3, unit: 'kg', minStock: 1,
     batches: [{ location: 3, quantity: 2, bestBefore: isoInDays(428), price: 6.98 }] },

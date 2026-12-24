@@ -1,21 +1,25 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { GroceryBag, ProductArt } from '../components/Art';
 import { Layout } from '../components/Layout';
 import { Sheet } from '../components/Sheet';
 import { EmptyState, ErrorNotice, Field, ListSkeleton } from '../components/ui';
-import { IconCheck, IconPlus, IconTrash } from '../components/Icons';
+import { IconCheck, IconPlus, IconPutAway, IconTrash } from '../components/Icons';
 import { useToast } from '../components/Toast';
 import {
   useAddShoppingItem,
+  useCheckMealieItem,
   useClearDoneShoppingItems,
   useDeleteShoppingItem,
   useLocations,
+  useMealieShopping,
   useProducts,
   usePurchaseShoppingItem,
   useShoppingList,
   useUpdateShoppingItem,
 } from '../api/hooks';
 import { formatQuantity } from '../lib/format';
+import { useFeatures } from '../lib/features';
 import type { ShoppingItem } from '../types';
 
 export function ShoppingPage() {
@@ -28,6 +32,10 @@ export function ShoppingPage() {
   const purchaseItem = usePurchaseShoppingItem();
   const clearDone = useClearDoneShoppingItems();
   const toast = useToast();
+  const features = useFeatures();
+  const mealie = useMealieShopping(features.mealie_sync);
+  const checkMealie = useCheckMealieItem();
+  const foreign = mealie.data?.items ?? [];
 
   const [addOpen, setAddOpen] = useState(false);
   const [storeOpen, setStoreOpen] = useState(false);
@@ -47,6 +55,15 @@ export function ShoppingPage() {
       await updateItem.mutateAsync({ id: item.id, done: !item.done });
     } catch (error) {
       toast.warn(error instanceof Error ? error.message : 'Änderung fehlgeschlagen');
+    }
+  }
+
+  async function remove(item: ShoppingItem) {
+    try {
+      const { undo } = await deleteItem.mutateAsync(item.id);
+      toast.notify(`„${item.name}“ entfernt`, undo);
+    } catch (error) {
+      toast.warn(error instanceof Error ? error.message : 'Entfernen fehlgeschlagen');
     }
   }
 
@@ -119,7 +136,7 @@ export function ShoppingPage() {
         {list.isPending ? <ListSkeleton rows={5} /> : null}
         {list.isError ? <ErrorNotice error={list.error} onRetry={() => void list.refetch()} /> : null}
 
-        {list.data && list.data.length === 0 ? (
+        {list.data && list.data.length === 0 && foreign.length === 0 ? (
           <div className="card">
             <EmptyState
               icon={<GroceryBag className="empty__art" />}
@@ -145,8 +162,42 @@ export function ShoppingPage() {
                   key={item.id}
                   item={item}
                   onToggle={() => void toggle(item)}
-                  onDelete={() => void deleteItem.mutateAsync(item.id)}
+                  onDelete={() => void remove(item)}
                 />
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {mealie.data?.active && mealie.data.error ? (
+          <p className="notice notice--warning" role="status">Kein Abgleich mit Mealie: {mealie.data.error}</p>
+        ) : null}
+
+        {foreign.length > 0 ? (
+          <section aria-labelledby="mealie-heading">
+            <div className="section-title">
+              <h2 id="mealie-heading">Aus Mealie</h2>
+              <span className="small muted">{mealie.data?.list}</span>
+            </div>
+            <ul className="list">
+              {foreign.map((item) => (
+                <li key={item.id} className="list__item">
+                  <button
+                    type="button"
+                    className="tick"
+                    aria-pressed={item.done}
+                    onClick={() => checkMealie.mutate({ id: item.id, done: !item.done }, { onError: (error) => toast.warn(error.message) })}
+                  >
+                    <IconCheck size={16} />
+                    <span className="visually-hidden">{item.name} abhaken</span>
+                  </button>
+                  <ProductArt name={item.food || item.name} category={null} imageUrl={null} size="sm" />
+                  <div className="list__body">
+                    <div className="list__title" style={item.done ? { textDecoration: 'line-through', color: 'var(--ink-muted)' } : undefined}>
+                      {item.name}
+                    </div>
+                  </div>
+                </li>
               ))}
             </ul>
           </section>
@@ -164,19 +215,25 @@ export function ShoppingPage() {
                   key={item.id}
                   item={item}
                   onToggle={() => void toggle(item)}
-                  onDelete={() => void deleteItem.mutateAsync(item.id)}
+                  onDelete={() => void remove(item)}
                 />
               ))}
             </ul>
 
-            <button
-              type="button"
-              className="btn btn--primary btn--block"
-              style={{ marginTop: 'var(--space-3)' }}
-              onClick={() => setStoreOpen(true)}
-            >
-              <IconCheck size={18} /> Einkauf einlagern
-            </button>
+            <div className="stack stack--tight" style={{ marginTop: 'var(--space-3)' }}>
+              {features.put_away ? (
+                <Link to="/einraeumen" className="btn btn--primary btn--block">
+                  <IconPutAway size={19} /> Einräumen mit Datum
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                className={features.put_away ? 'btn btn--block' : 'btn btn--primary btn--block'}
+                onClick={() => setStoreOpen(true)}
+              >
+                <IconCheck size={18} /> Alles auf einmal einlagern
+              </button>
+            </div>
           </section>
         ) : null}
       </div>

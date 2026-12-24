@@ -1,26 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { BrowserMultiFormatReader } from '@zxing/browser';
-import { BarcodeFormat, DecodeHintType } from '@zxing/library';
+import { DecodeHintType } from '@zxing/library';
 import type { IScannerControls } from '@zxing/browser';
 import { ProductArt } from '../components/Art';
+import { SCAN_FORMATS } from '../components/BarcodeCamera';
 import { Layout } from '../components/Layout';
 import { BookingSheet, type BookingMode } from '../components/BookingSheet';
 import { EmptyState, Field } from '../components/ui';
 import { IconAlert, IconCamera, IconCheck, IconPlus, IconScan, IconTrash } from '../components/Icons';
 import { useBarcodeLookup } from '../api/hooks';
 import { formatQuantity } from '../lib/format';
+import { productFromLabel } from '../lib/scan-code';
 import type { BarcodeLookup } from '../types';
-
-/** Handelsübliche Strichcodes auf Lebensmitteln – enge Auswahl scannt schneller. */
-const FORMATS = [
-  BarcodeFormat.EAN_13,
-  BarcodeFormat.EAN_8,
-  BarcodeFormat.UPC_A,
-  BarcodeFormat.UPC_E,
-  BarcodeFormat.CODE_128,
-  BarcodeFormat.CODE_39,
-];
 
 export function ScanPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -33,6 +25,7 @@ export function ScanPage() {
   const [booking, setBooking] = useState<BookingMode | null>(null);
 
   const lookup = useBarcodeLookup();
+  const navigate = useNavigate();
 
   // iOS Safari gibt die Kamera nur über HTTPS oder auf localhost frei.
   const secure = typeof window !== 'undefined' && window.isSecureContext;
@@ -47,12 +40,18 @@ export function ScanPage() {
     stopCamera();
     navigator.vibrate?.(40);
 
+    const own = productFromLabel(code);
+    if (own) {
+      navigate(`/artikel/${own}`);
+      return;
+    }
+
     try {
       setResult(await lookup.mutateAsync(code));
     } catch {
       setCameraError('Der Barcode konnte nicht nachgeschlagen werden.');
     }
-  }, [lookup, stopCamera]);
+  }, [lookup, navigate, stopCamera]);
 
   const startCamera = useCallback(async () => {
     setCameraError(null);
@@ -65,7 +64,7 @@ export function ScanPage() {
 
     try {
       const hints = new Map();
-      hints.set(DecodeHintType.POSSIBLE_FORMATS, FORMATS);
+      hints.set(DecodeHintType.POSSIBLE_FORMATS, SCAN_FORMATS);
       const reader = new BrowserMultiFormatReader(hints);
 
       setScanning(true);

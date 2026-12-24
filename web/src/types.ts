@@ -34,6 +34,9 @@ export interface Product {
   min_stock: number;
   package_size: number | null;
   default_shelf_life_days: number | null;
+  after_opening_days: number | null;
+  content_amount: number | null;
+  content_unit: string | null;
   image_url: string | null;
   note: string | null;
   archived: boolean;
@@ -197,6 +200,11 @@ export interface Settings {
   household_name: string;
   expiry_warn_days: string;
   currency: string;
+  /** Abschaltbare Funktionen als JSON, siehe lib/features.ts. */
+  features?: string;
+  home_assistant?: string;
+  mealie_enabled?: string;
+  mealie_sync?: string;
   /** Zusammenstellung der Übersicht als JSON, siehe lib/dashboard.ts. */
   dashboard_layout?: string;
 }
@@ -227,4 +235,107 @@ export interface Meta {
   dashboard_tiles: string[];
   default_dashboard: Array<{ id: string; type: string; options: Record<string, unknown> }>;
   revision: number;
+}
+
+/** Verweis auf eine Buchung, die sich zurücknehmen lässt. */
+export interface Undo {
+  token: string;
+  label: string;
+}
+
+export interface Booked {
+  undo?: Undo;
+  product?: Product;
+  batch?: StockBatch | null;
+}
+
+export interface MinStockHint {
+  id: number;
+  name: string;
+  unit: string;
+  min_stock: number;
+  image_url: string | null;
+  category_name: string | null;
+  weekly: number;
+  suggested: number;
+}
+
+/* Mealie -------------------------------------------------------------------- */
+
+export interface MealieConfig {
+  enabled: boolean;
+  url: string;
+  has_token: boolean;
+  list: string;
+  sync: boolean;
+  connection?: { version: string; household: string | null; recipes: number; lists: string[] };
+}
+
+export interface CookableRecipe {
+  id: string;
+  slug: string;
+  name: string;
+  image: boolean;
+  total_time: string | null;
+  total: number;
+  ready: number;
+  missing: string[];
+  uses_expiring: string[];
+}
+
+export interface IngredientProduct {
+  id: number;
+  name: string;
+  unit: string;
+  image_url: string | null;
+  category_name: string | null;
+  total_quantity: number;
+  next_best_before: string | null;
+  content_amount: number | null;
+  content_unit: string | null;
+}
+
+export interface Ingredient {
+  id: string;
+  key: string;
+  name: string;
+  note: string | null;
+  quantity: number;
+  unit: string;
+  recipes: string[];
+  product: IngredientProduct | null;
+  suggestions: IngredientProduct[];
+  needed: number | null;
+  missing: number | null;
+  approx: boolean;
+  state: 'always' | 'have' | 'short' | 'missing' | 'unsure' | 'amount_unknown';
+  book?: number;
+  on_list?: boolean;
+}
+
+export interface RecipeDetail {
+  id: string;
+  slug: string;
+  name: string;
+  image: boolean;
+  total_time: string | null;
+  servings: number | null;
+  base_servings: number | null;
+  url: string;
+  ingredients: Ingredient[];
+}
+
+export interface MealPlan {
+  start: string;
+  end: string;
+  target: string;
+  meals: Array<{ id: number; date: string; meal: string; name: string; slug: string | null }>;
+  ingredients: Ingredient[];
+}
+
+export interface MealieShopping {
+  active: boolean;
+  list: string;
+  error: string | null;
+  items: Array<{ id: string; name: string; food: string; done: boolean }>;
 }

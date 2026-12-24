@@ -16,6 +16,10 @@ import { shoppingRouter } from './routes/shopping.js';
 import { statsRouter } from './routes/stats.js';
 import { barcodeRouter } from './routes/barcode.js';
 import { settingsRouter } from './routes/settings.js';
+import { mealieRouter } from './routes/mealie.js';
+import { homeAssistantRouter } from './routes/home-assistant.js';
+import { startShoppingSync } from './integrations/mealie-shopping.js';
+import { undo } from './lib/undo.js';
 import { backupRouter, scheduleBackups } from './routes/backup.js';
 
 export function createApp() {
@@ -37,6 +41,9 @@ export function createApp() {
   app.use('/api/barcode', barcodeRouter);
   app.use('/api/settings', settingsRouter);
   app.use('/api/backup', backupRouter);
+  app.use('/api/mealie', mealieRouter);
+  app.use('/api/ha', homeAssistantRouter);
+  app.post('/api/undo/:token', (req, res) => res.json(undo(req.params.token)));
 
   app.use('/api', (req, res) => {
     res.status(404).json({ error: `Unbekannter Endpunkt: ${req.method} /api${req.url}` });
@@ -117,6 +124,7 @@ function start() {
   db();
   seedDefaults();
   scheduleBackups();
+  startShoppingSync();
 
   const app = createApp();
   const { server, protocol } = createServerInstance(app);

@@ -14,6 +14,7 @@ import {
   useUpdateProduct,
 } from '../api/hooks';
 import { parseDecimal } from '../lib/format';
+import { useFeatures } from '../lib/features';
 import {
   FOOD_KEYS,
   FOOD_LABELS,
@@ -32,6 +33,9 @@ interface FormState {
   min_stock: string;
   package_size: string;
   default_shelf_life_days: string;
+  after_opening_days: string;
+  content_amount: string;
+  content_unit: string;
   note: string;
   image_url: string;
 }
@@ -46,15 +50,22 @@ const EMPTY: FormState = {
   min_stock: '',
   package_size: '',
   default_shelf_life_days: '',
+  after_opening_days: '',
+  content_amount: '',
+  content_unit: 'g',
   note: '',
   image_url: '',
 };
+
+/** Wer in Gramm oder Litern zählt, braucht keine Umrechnung. */
+const MEASURED = ['g', 'kg', 'ml', 'l'];
 
 export function ProductFormPage() {
   const { id } = useParams<{ id: string }>();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const features = useFeatures();
 
   const productId = id ? Number(id) : null;
   const existing = useProduct(productId);
@@ -92,6 +103,9 @@ export function ProductFormPage() {
       min_stock: data.min_stock ? String(data.min_stock).replace('.', ',') : '',
       package_size: data.package_size ? String(data.package_size).replace('.', ',') : '',
       default_shelf_life_days: data.default_shelf_life_days ? String(data.default_shelf_life_days) : '',
+      after_opening_days: data.after_opening_days ? String(data.after_opening_days) : '',
+      content_amount: data.content_amount ? String(data.content_amount).replace('.', ',') : '',
+      content_unit: data.content_unit ?? 'g',
       note: data.note ?? '',
       image_url: data.image_url ?? '',
     });
@@ -114,6 +128,9 @@ export function ProductFormPage() {
       min_stock: parseDecimal(form.min_stock) ?? 0,
       package_size: parseDecimal(form.package_size),
       default_shelf_life_days: form.default_shelf_life_days ? Number(form.default_shelf_life_days) : null,
+      after_opening_days: form.after_opening_days ? Number(form.after_opening_days) : null,
+      content_amount: parseDecimal(form.content_amount),
+      content_unit: parseDecimal(form.content_amount) ? form.content_unit : null,
       note: form.note.trim() || null,
       image_url: form.image_url || null,
     };
@@ -283,6 +300,47 @@ export function ProductFormPage() {
               />
             </Field>
           </div>
+
+          {features.opened || (features.mealie && !MEASURED.includes(form.unit)) ? (
+            <div className="field-row">
+              {features.opened ? (
+                <Field label="Nach dem Öffnen haltbar" htmlFor="product-opened" hint="Tage, gilt ab „Packung öffnen“">
+                  <input
+                    id="product-opened"
+                    className="input"
+                    inputMode="numeric"
+                    value={form.after_opening_days}
+                    placeholder="z. B. 3"
+                    onChange={(event) => update('after_opening_days', event.target.value)}
+                  />
+                </Field>
+              ) : null}
+              {features.mealie && !MEASURED.includes(form.unit) ? (
+                <Field label={`Inhalt je ${form.unit}`} htmlFor="product-content" hint="Zum Umrechnen in Rezepten">
+                  <div className="row" style={{ gap: 'var(--space-2)' }}>
+                    <input
+                      id="product-content"
+                      className="input"
+                      inputMode="decimal"
+                      value={form.content_amount}
+                      placeholder="400"
+                      onChange={(event) => update('content_amount', event.target.value)}
+                    />
+                    <select
+                      className="select"
+                      aria-label="Einheit des Inhalts"
+                      value={form.content_unit}
+                      onChange={(event) => update('content_unit', event.target.value)}
+                    >
+                      <option value="g">g</option>
+                      <option value="ml">ml</option>
+                      <option value="Stk">Stk</option>
+                    </select>
+                  </div>
+                </Field>
+              ) : null}
+            </div>
+          ) : null}
 
           <Field label="Notiz" htmlFor="product-note">
             <textarea

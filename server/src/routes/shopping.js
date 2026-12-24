@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { db, transaction } from '../db/index.js';
+import { db } from '../db/index.js';
 import { deleteRow, insertRow, requireRow, updateRow } from '../lib/repository.js';
 import { UNITS, bookPurchase, getProductWithStock, syncAllAutoShoppingItems } from '../lib/domain.js';
 import { HttpError } from '../lib/http.js';
@@ -13,8 +13,16 @@ import {
   requireNumber,
   requireText,
 } from '../lib/validate.js';
+import { undoable } from '../lib/undo.js';
+import { scheduleSync } from '../integrations/mealie-shopping.js';
 
 export const shoppingRouter = Router();
+
+// Jede Änderung an der Liste stößt den Abgleich mit Mealie an (falls gewünscht).
+shoppingRouter.use((req, res, next) => {
+  res.on('finish', () => scheduleSync(req.method === 'GET' ? 'read' : 'write'));
+  next();
+});
 
 shoppingRouter.get('/', (req, res) => {
   // Mindestbestände können sich seit dem letzten Aufruf geändert haben.
@@ -112,7 +120,7 @@ shoppingRouter.post('/:id/purchase', (req, res) => {
 
   const product = requireRow('products', item.product_id, 'Artikel');
 
-  const result = transaction(() => {
+  const result = undoable(`${product.name} eingelagert`, [product.id], () => {
     const batch = bookPurchase({
       product,
       locationId: optionalInteger(req.body, 'location_id', { min: 1 }),
@@ -127,17 +135,20 @@ shoppingRouter.post('/:id/purchase', (req, res) => {
     const stillThere = db().prepare('SELECT id FROM shopping_items WHERE id = ?').get(id);
     if (stillThere) deleteRow('shopping_items', id);
 
-    return batch;
+    return { batch };
   });
 
-  return res.json({ batch: result, product: getProductWithStock(product.id) });
+  return res.json({ ...result, product: getProductWithStock(product.id) });
 });
 
 shoppingRouter.delete('/:id', (req, res) => {
   const id = parseId(req.params.id);
-  requireRow('shopping_items', id, 'Einkaufslisteneintrag');
-  deleteRow('shopping_items', id);
-  res.status(204).end();
+  const item = requireRow('shopping_items', id, 'Einkaufslisteneintrag');
+  const result = undoable(`${item.name} von der Liste genommen`, [], () => {
+    deleteRow('shopping_items', id);
+    return {};
+  }, { shoppingIds: [id] });
+  res.json(result);
 });
 
 /** Abgehakte Einträge sammeln sich an – hier werden sie in einem Rutsch entfernt. */

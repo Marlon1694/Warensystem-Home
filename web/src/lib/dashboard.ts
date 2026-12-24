@@ -14,6 +14,7 @@ export type WidgetType =
   | 'low_stock'
   | 'recent'
   | 'location_stock'
+  | 'cooking'
   | 'note';
 
 export interface Widget {
@@ -102,6 +103,12 @@ export const WIDGET_CATALOG: Record<WidgetType, WidgetInfo> = {
     description: 'Was an einem bestimmten Ort liegt – etwa im Gefrierfach.',
     defaults: { limit: 5 },
     repeatable: true,
+  },
+  cooking: {
+    label: 'Was kann ich kochen?',
+    description: 'Rezepte aus Mealie, zu denen das meiste da ist.',
+    defaults: { limit: 3 },
+    repeatable: false,
   },
   note: {
     label: 'Notiz',

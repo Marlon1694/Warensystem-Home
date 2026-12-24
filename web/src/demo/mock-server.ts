@@ -12,6 +12,10 @@
  */
 import { CATEGORIES, LOCATIONS, PRODUCTS, SHOPPING_EXTRA, isoInDays } from './seed';
 import { DEFAULT_LAYOUT, TILE_KEYS, WIDGET_TYPES } from '../lib/dashboard';
+import { demoPlan, demoRecipe, demoRecipes, type FoodLink } from './cooking';
+// Dieselben Dateien wie im Server, damit die Demo nichts vorgaukelt.
+// @ts-expect-error JavaScript ohne Typangaben
+import { buildPackage, HA_DEFAULTS } from '../../../server/src/lib/ha-package.js';
 
 type Row = Record<string, any>;
 
@@ -30,10 +34,22 @@ const store = {
     household_name: 'Zuhause',
     expiry_warn_days: '5',
     currency: 'EUR',
-    dashboard_layout: JSON.stringify(DEFAULT_LAYOUT),
+    features: '{}',
+    home_assistant: JSON.stringify(HA_DEFAULTS),
+    mealie_enabled: '1',
+    mealie_sync: '0',
+    dashboard_layout: JSON.stringify([
+      ...DEFAULT_LAYOUT.slice(0, 1),
+      { id: 'cooking', type: 'cooking', options: { limit: 3 } },
+      ...DEFAULT_LAYOUT.slice(1),
+    ]),
   } as Record<string, string>,
+  links: new Map<string, FoodLink>(),
   revision: 0,
 };
+
+/** Stand vor den letzten Buchungen, zum Zurücknehmen. */
+const undoLog = new Map<string, string>();
 
 const nextId = (rows: Row[]) => rows.reduce((max, row) => Math.max(max, row.id), 0) + 1;
 const round3 = (value: number) => Math.round((Number(value) + Number.EPSILON) * 1000) / 1000;
@@ -65,6 +81,9 @@ function build() {
       min_stock: seed.minStock ?? 0,
       package_size: seed.packageSize ?? null,
       default_shelf_life_days: seed.shelfLife ?? null,
+      after_opening_days: seed.afterOpening ?? null,
+      content_amount: seed.content ?? null,
+      content_unit: seed.content ? 'g' : null,
       image_url: null,
       note: null,
       archived: 0,
@@ -385,7 +404,7 @@ function syncAutoShoppingItem(productId: number) {
     existing.quantity = quantity;
     existing.unit = product.unit;
     existing.name = product.name;
-  } else {
+  } else if (!store.shopping.some((row) => row.product_id === productId && row.done === 0)) {
     store.shopping.push({
       id: nextId(store.shopping),
       product_id: product.id,
@@ -731,6 +750,9 @@ const routes: Array<[string, RegExp, Handler]> = [
       min_stock: Number(body.min_stock ?? 0),
       package_size: body.package_size ?? null,
       default_shelf_life_days: body.default_shelf_life_days ?? null,
+      after_opening_days: body.after_opening_days ?? null,
+      content_amount: body.content_amount ?? null,
+      content_unit: body.content_unit ?? null,
       image_url: body.image_url ?? null,
       note: body.note ?? null,
       archived: 0,
@@ -745,7 +767,7 @@ const routes: Array<[string, RegExp, Handler]> = [
     if (!product) throw new ApiFailure(404, 'Artikel nicht gefunden');
 
     for (const key of ['name', 'brand', 'barcode', 'category_id', 'default_location_id', 'unit',
-      'min_stock', 'package_size', 'default_shelf_life_days', 'image_url', 'note', 'archived'] as const) {
+      'min_stock', 'package_size', 'default_shelf_life_days', 'after_opening_days', 'content_amount', 'content_unit', 'image_url', 'note', 'archived'] as const) {
       if (body[key] !== undefined) product[key] = body[key];
     }
     if (body.unit !== undefined) {
@@ -892,6 +914,91 @@ const routes: Array<[string, RegExp, Handler]> = [
     return null;
   }],
 
+  ['POST', /^\/stock\/batches\/(\d+)\/open$/, (parts) => {
+    const batch = store.stock.find((row) => row.id === Number(parts[0]));
+    if (!batch) throw new ApiFailure(404, 'Bestandsposten nicht gefunden');
+    if (batch.opened) throw new ApiFailure(400, 'Der Posten ist bereits angebrochen');
+
+    const product = productOf(batch.product_id) as Row;
+    const measured = ['g', 'kg', 'ml'].includes(product.unit);
+    const take = Math.min(product.package_size ?? (measured ? batch.quantity : 1), batch.quantity);
+    const limit = product.after_opening_days ? isoInDays(product.after_opening_days) : null;
+    const bestBefore = limit && (!batch.best_before || limit < batch.best_before) ? limit : batch.best_before;
+
+    let open = batch;
+    if (take < batch.quantity) {
+      open = { ...batch, id: nextId(store.stock), quantity: take };
+      batch.quantity = round3(batch.quantity - take);
+      store.stock.push(open);
+    }
+    open.opened = 1;
+    open.best_before = bestBefore;
+    return { batch: decorateBatch(open), product: decorate(product) };
+  }],
+
+  ['POST', /^\/undo\/(\w+)$/, (parts) => {
+    const saved = undoLog.get(parts[0] as string);
+    if (!saved) throw new ApiFailure(404, 'Diese Buchung lässt sich nicht mehr zurücknehmen');
+    Object.assign(store, JSON.parse(saved));
+    undoLog.clear();
+    return { undone: true };
+  }],
+
+  ['GET', /^\/stats\/min-stock$/, () => store.products.flatMap((product) => {
+    const used = store.movements.filter((row) => row.product_id === product.id && row.type === 'consume');
+    if (product.archived || used.length < 3) return [];
+    const weekly = (used.reduce((sum, row) => sum + Math.abs(row.quantity), 0) / 28) * 7;
+    const step = product.package_size ?? ({ g: 100, ml: 100, kg: 0.5 } as Row)[product.unit] ?? 1;
+    const suggested = Math.max(1, Math.ceil(weekly / step)) * step;
+    if (suggested === product.min_stock) return [];
+    return [{ ...decorate(product), weekly: round3(weekly), suggested }];
+  }).slice(0, 5)],
+
+  ['GET', /^\/mealie\/config$/, () => mealieConfig()],
+  ['PUT', /^\/mealie\/config$/, () => {
+    store.settings.mealie_enabled = '1';
+    return { ...mealieConfig(), connection: { version: '3.29', household: 'Zuhause', recipes: demoRecipes([], store.links, new Set()).length, lists: ['Wocheneinkauf'] } };
+  }],
+  ['DELETE', /^\/mealie\/config$/, () => { store.settings.mealie_enabled = '0'; return mealieConfig(); }],
+  ['GET', /^\/mealie\/recipes$/, () => demoRecipes(stocked(), store.links, new Set(
+    store.stock.filter((row) => row.best_before && daysUntil(row.best_before) <= warnDays()).map((row) => row.product_id),
+  ))],
+  ['GET', /^\/mealie\/recipes\/([^/]+)$/, (parts, _body, query) => {
+    const recipe = demoRecipe(decodeURIComponent(parts[0] as string), Number(query.get('servings')) || null, stocked(), store.links);
+    if (!recipe) throw new ApiFailure(404, 'Rezept nicht gefunden');
+    return recipe;
+  }],
+  ['POST', /^\/mealie\/recipes\/([^/]+)\/cooked$/, (_parts, body) => {
+    for (const item of body.items) {
+      bookConsumption(productOf(item.product_id) as Row, { quantity: item.quantity, note: `Gekocht: ${body.name}` });
+    }
+    return { booked: body.items.length };
+  }],
+  ['GET', /^\/mealie\/plan$/, () => demoPlan(stocked(), store.links, store.shopping)],
+  ['POST', /^\/mealie\/plan\/shopping$/, (_parts, body) => {
+    const rows = demoPlan(stocked(), store.links, store.shopping).ingredients.filter((row: Row) => body.ids.includes(row.id) && !row.on_list);
+    for (const row of rows) {
+      store.shopping.push({
+        id: nextId(store.shopping),
+        product_id: row.product?.id ?? null,
+        name: row.product?.name ?? row.name,
+        quantity: row.product ? Math.max(1, Math.ceil(row.missing ?? 1)) : 1,
+        unit: row.product?.unit ?? 'Stk',
+        note: null,
+        done: 0,
+        source: 'manual',
+      });
+    }
+    return { added: rows.length, target: 'Einkaufsliste' };
+  }],
+  ['PUT', /^\/mealie\/links$/, (_parts, body) => {
+    if (body.mode === 'auto') store.links.delete(body.key);
+    else store.links.set(body.key, { mode: body.mode, product_id: body.product_id ?? null });
+    return body;
+  }],
+  ['GET', /^\/mealie\/shopping$/, () => ({ active: false, list: 'Wocheneinkauf', error: null, items: [] })],
+  ['GET', /^\/ha\/package$/, () => buildPackage('https://192.168.2.229:4000', JSON.parse(store.settings.home_assistant as string))],
+
   ['GET', /^\/shopping$/, () => {
     syncAllAutoShoppingItems();
 
@@ -1037,7 +1144,7 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['GET', /^\/settings$/, () => ({ ...store.settings })],
   ['PUT', /^\/settings$/, (_p, body) => {
     for (const [key, value] of Object.entries(body)) {
-      if (key in store.settings) store.settings[key] = String(value);
+      if (key in store.settings) store.settings[key] = typeof value === 'object' ? JSON.stringify(value) : String(value);
     }
     return { ...store.settings };
   }],
@@ -1060,6 +1167,28 @@ const routes: Array<[string, RegExp, Handler]> = [
     return { removed: { stock_items: 0, movements: 0, shopping_items: 0 } };
   }],
 ];
+
+const stocked = () => store.products.filter((row) => !row.archived).map(decorate);
+
+const mealieConfig = () => {
+  const enabled = store.settings.mealie_enabled === '1';
+  return { enabled, has_token: enabled, url: enabled ? 'http://mealie.local:9925' : '', list: 'Wocheneinkauf', sync: false };
+};
+
+/** Was eine Buchung ist und sich deshalb zurücknehmen lässt. */
+const BOOKING = /^\/(stock\/|shopping\/\d+(\/purchase)?$|mealie\/recipes\/[^/]+\/cooked$)/;
+
+function dispatchUndoable(method: string, path: string, body: Row, query: URLSearchParams) {
+  const books = BOOKING.test(path) && (method === 'POST' || method === 'DELETE' || (method === 'PATCH' && path.startsWith('/stock')));
+  if (!books) return dispatch(method, path, body, query);
+
+  const { stock, movements, shopping } = store;
+  const before = JSON.stringify({ stock, movements, shopping });
+  const result = dispatch(method, path, body, query);
+  const token = `t${Date.now()}${undoLog.size}`;
+  undoLog.set(token, before);
+  return { ...(result as Row | null), undo: { token, label: '' } };
+}
 
 function dispatch(method: string, path: string, body: Row, query: URLSearchParams) {
   for (const [routeMethod, pattern, handler] of routes) {
@@ -1095,7 +1224,8 @@ export function installDemoServer() {
     await new Promise((resolve) => setTimeout(resolve, 90));
 
     try {
-      const result = dispatch(method, path, body, url.searchParams);
+      const result = dispatchUndoable(method, path, body, url.searchParams);
+      if (typeof result === 'string') return new Response(result);
       if (result === null && method === 'DELETE') return new Response(null, { status: 204 });
 
       return new Response(JSON.stringify(result), {

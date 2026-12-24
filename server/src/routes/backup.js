@@ -9,7 +9,7 @@ import { seedDefaults } from '../db/seed.js';
 export const backupRouter = Router();
 
 /** Reihenfolge ist wichtig: beim Einspielen müssen Verweise schon existieren. */
-const TABLES = ['locations', 'categories', 'products', 'stock_items', 'movements', 'shopping_items', 'settings'];
+const TABLES = ['locations', 'categories', 'products', 'stock_items', 'movements', 'shopping_items', 'food_links', 'settings'];
 
 /** Vollständiger Datenbestand als JSON – die Sicherung für den Haushalt. */
 export function exportSnapshot() {
@@ -51,6 +51,8 @@ backupRouter.post('/import', (req, res) => {
       for (const table of [...TABLES].reverse()) {
         handle.exec(`DELETE FROM ${table}`);
       }
+      // Beides bezieht sich auf den alten Bestand.
+      handle.exec('DELETE FROM undo_log; DELETE FROM mealie_items;');
 
       const inserted = {};
       for (const table of TABLES) {

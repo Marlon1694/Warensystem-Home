@@ -56,6 +56,58 @@ const migrations = [
     name: 'Änderungsprotokoll per Trigger',
     up: (db) => db.exec(changeTrackingSql()),
   },
+  {
+    version: 3,
+    name: 'Rückgängig, Haltbarkeit nach dem Öffnen, Anbindungen',
+    up: (db) => db.exec(`
+      -- Inhalt einer Einheit ("1 Stk = 250 g"), damit Rezeptmengen passen.
+      ALTER TABLE products ADD COLUMN content_amount REAL;
+      ALTER TABLE products ADD COLUMN content_unit TEXT;
+      ALTER TABLE products ADD COLUMN after_opening_days INTEGER;
+
+      -- Stand vor und nach den letzten Buchungen, siehe lib/undo.js.
+      CREATE TABLE undo_log (
+        token      TEXT PRIMARY KEY,
+        label      TEXT NOT NULL,
+        snapshot   TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+      );
+
+      -- Bestätigte Zuordnung Rezeptzutat → Artikel.
+      CREATE TABLE food_links (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        food_key   TEXT    NOT NULL UNIQUE,
+        food_name  TEXT    NOT NULL,
+        mode       TEXT    NOT NULL CHECK (mode IN ('product', 'always', 'none')),
+        product_id INTEGER REFERENCES products(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE recipe_cache (
+        slug       TEXT PRIMARY KEY,
+        version    TEXT NOT NULL,
+        data       TEXT NOT NULL,
+        fetched_at INTEGER NOT NULL
+      );
+
+      -- Welcher Eintrag der eigenen Liste welchem in Mealie entspricht.
+      -- Ohne Fremdschlüssel: ein gelöschter Eintrag muss noch abgeglichen werden.
+      CREATE TABLE mealie_items (
+        shopping_item_id INTEGER PRIMARY KEY,
+        mealie_item_id   TEXT    NOT NULL,
+        list_id          TEXT    NOT NULL,
+        adopted          INTEGER NOT NULL DEFAULT 0,
+        content          TEXT    NOT NULL,
+        checked          INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- Zugangsdaten. Getrennt von settings, damit sie weder über die API noch
+      -- in Sicherungsdateien nach außen gelangen.
+      CREATE TABLE secrets (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+    `),
+  },
 ];
 
 let instance = null;

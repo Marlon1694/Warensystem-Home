@@ -1,13 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { api as server } from '../api/client';
+import type { Undo } from '../types';
+import { IconUndo } from './Icons';
 
 interface ToastMessage {
   id: number;
   text: string;
   tone: 'default' | 'critical';
+  undo?: Undo | undefined;
 }
 
 interface ToastApi {
-  notify: (text: string) => void;
+  /** Mit undo bekommt die Meldung einen Knopf zum Zurücknehmen. */
+  notify: (text: string, undo?: Undo) => void;
   warn: (text: string) => void;
 }
 
@@ -17,18 +23,30 @@ const ToastContext = createContext<ToastApi | null>(null);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<ToastMessage | null>(null);
 
-  const push = useCallback((text: string, tone: ToastMessage['tone']) => {
-    setMessage({ id: Date.now(), text, tone });
+  const client = useQueryClient();
+
+  const push = useCallback((text: string, tone: ToastMessage['tone'], undo?: Undo) => {
+    setMessage({ id: Date.now(), text, tone, undo });
   }, []);
 
+  const takeBack = useCallback(async (undo: Undo) => {
+    try {
+      await server.post(`/undo/${undo.token}`);
+      push('Zurückgenommen', 'default');
+    } catch (error) {
+      push(error instanceof Error ? error.message : 'Zurücknehmen fehlgeschlagen', 'critical');
+    }
+    void client.invalidateQueries();
+  }, [client, push]);
+
   const api = useMemo<ToastApi>(() => ({
-    notify: (text) => push(text, 'default'),
+    notify: (text, undo) => push(text, 'default', undo),
     warn: (text) => push(text, 'critical'),
   }), [push]);
 
   useEffect(() => {
     if (!message) return undefined;
-    const timer = setTimeout(() => setMessage(null), message.tone === 'critical' ? 5000 : 2800);
+    const timer = setTimeout(() => setMessage(null), message.undo ? 8000 : message.tone === 'critical' ? 5000 : 2800);
     return () => clearTimeout(timer);
   }, [message]);
 
@@ -42,7 +60,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             className={message.tone === 'critical' ? 'toast toast--critical' : 'toast'}
             role={message.tone === 'critical' ? 'alert' : 'status'}
           >
-            {message.text}
+            <span>{message.text}</span>
+            {message.undo ? (
+              <button type="button" className="toast__undo" onClick={() => void takeBack(message.undo as Undo)}>
+                <IconUndo size={17} /> Rückgängig
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>

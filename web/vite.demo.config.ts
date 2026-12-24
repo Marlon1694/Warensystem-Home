@@ -4,13 +4,21 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Build der Browser-Demo: dieselbe Oberfläche, aber ohne Server, ohne Service
- * Worker und in einer einzigen Datei. Zwei Module werden ausgetauscht – der
- * Einstiegspunkt und die Scanner-Seite, die ohne Kamera auskommen muss.
+ * Worker und in einer einzigen Datei. Ausgetauscht werden der Einstiegspunkt
+ * und alles, was eine Kamera braucht.
  */
 export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: [
+      {
+        find: /^(\.\.?\/)+(components\/)?BarcodeCamera$/,
+        replacement: fileURLToPath(new URL('./src/demo/BarcodeCamera.tsx', import.meta.url)),
+      },
+      {
+        find: /^(\.\.?\/)+lib\/date-camera$/,
+        replacement: fileURLToPath(new URL('./src/demo/date-camera.ts', import.meta.url)),
+      },
       {
         find: /^\.\/pages\/ScanPage$/,
         replacement: fileURLToPath(new URL('./src/demo/ScanPage.tsx', import.meta.url)),

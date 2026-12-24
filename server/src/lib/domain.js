@@ -18,6 +18,7 @@ export const DASHBOARD_WIDGETS = [
   'low_stock',
   'recent',
   'location_stock',
+  'cooking',
   'note',
 ];
 
@@ -350,6 +351,45 @@ export function bookMove({ product, batch, toLocationId, quantity, note }) {
 }
 
 /**
+ * Packung öffnen: trennt eine Einheit vom Posten ab und kürzt das MHD, wenn am
+ * Artikel steht, wie lange er offen hält. Gemessene Ware ohne Packungsgröße
+ * gilt als eine Packung.
+ */
+export function bookOpen({ product, batch, quantity }) {
+  if (batch.opened) throw HttpError.badRequest('Der Posten ist bereits angebrochen');
+
+  const measured = ['g', 'kg', 'ml'].includes(product.unit);
+  const one = product.package_size ?? (measured ? batch.quantity : 1);
+  const take = round3(Math.min(quantity ?? one, batch.quantity));
+
+  let bestBefore = batch.best_before;
+  if (product.after_opening_days) {
+    const limit = new Date();
+    limit.setDate(limit.getDate() + product.after_opening_days);
+    const shortened = limit.toISOString().slice(0, 10);
+    if (!bestBefore || shortened < bestBefore) bestBefore = shortened;
+  }
+
+  const opened = { opened: 1, opened_at: now(), best_before: bestBefore };
+  if (take >= batch.quantity) return updateRow('stock_items', batch.id, opened);
+
+  const share = batch.price ? round3((batch.price / batch.quantity) * take) : null;
+  updateRow('stock_items', batch.id, {
+    quantity: round3(batch.quantity - take),
+    price: batch.price ? round3(batch.price - share) : undefined,
+  });
+  return insertRow('stock_items', {
+    product_id: product.id,
+    location_id: batch.location_id,
+    quantity: take,
+    unit: batch.unit,
+    price: share,
+    note: batch.note,
+    ...opened,
+  });
+}
+
+/**
  * Hält die automatischen Einkaufslisteneinträge am Mindestbestand ausgerichtet:
  * anlegen bei Unterschreitung, entfernen sobald wieder genug da ist.
  */
@@ -377,6 +417,10 @@ export function syncAutoShoppingItem(productId) {
   if (existing) {
     updateRow('shopping_items', existing.id, { quantity, unit: product.unit, name: product.name });
   } else {
+    // Von Hand Notiertes genügt – sonst stünde der Artikel doppelt da.
+    const noted = db().prepare('SELECT 1 FROM shopping_items WHERE product_id = ? AND done = 0').get(product.id);
+    if (noted) return;
+
     insertRow('shopping_items', {
       product_id: product.id,
       name: product.name,

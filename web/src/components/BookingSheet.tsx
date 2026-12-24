@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from './Sheet';
+import { DateField } from './DateField';
 import { Field, QuantityStepper } from './ui';
 import { useToast } from './Toast';
 import { useConsume, useLocations, usePurchase } from '../api/hooks';
@@ -75,24 +76,22 @@ export function BookingSheet({
     setError(null);
 
     try {
-      if (mode === 'purchase') {
-        await purchase.mutateAsync({
+      const { undo } = mode === 'purchase'
+        ? await purchase.mutateAsync({
           product_id: product.id,
           quantity,
           location_id: locationId,
           best_before: bestBefore || null,
           price: price ? Number(price.replace(',', '.')) : null,
-        });
-      } else {
-        await consume.mutateAsync({
+        })
+        : await consume.mutateAsync({
           product_id: product.id,
           quantity,
           type: mode,
           stock_item_id: stockItemId,
         });
-      }
 
-      toast.notify(`${formatQuantity(quantity, product.unit)} ${product.name} ${CONFIRMATIONS[mode]}`);
+      toast.notify(`${formatQuantity(quantity, product.unit)} ${product.name} ${CONFIRMATIONS[mode]}`, undo);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Buchung fehlgeschlagen');
@@ -161,29 +160,19 @@ export function BookingSheet({
               </select>
             </Field>
 
-            <div className="field-row">
-              <Field label="Mindestens haltbar bis" htmlFor="booking-mhd">
-                <input
-                  id="booking-mhd"
-                  type="date"
-                  className="input"
-                  value={bestBefore}
-                  onChange={(event) => setBestBefore(event.target.value)}
-                />
-              </Field>
+            <DateField id="booking-mhd" value={bestBefore} onChange={setBestBefore} />
 
-              <Field label="Preis (optional)" htmlFor="booking-price" hint="Für die Wertauswertung">
-                <input
-                  id="booking-price"
-                  type="text"
-                  inputMode="decimal"
-                  className="input"
-                  placeholder="z. B. 1,49"
-                  value={price}
-                  onChange={(event) => setPrice(event.target.value)}
-                />
-              </Field>
-            </div>
+            <Field label="Preis (optional)" htmlFor="booking-price" hint="Für die Wertauswertung">
+              <input
+                id="booking-price"
+                type="text"
+                inputMode="decimal"
+                className="input"
+                placeholder="z. B. 1,49"
+                value={price}
+                onChange={(event) => setPrice(event.target.value)}
+              />
+            </Field>
           </>
         ) : null}
 

@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { LocationArt } from '../components/Art';
+import { Switch } from '../components/Switch';
 import { Layout } from '../components/Layout';
 import { Sheet } from '../components/Sheet';
 import { CategoryDot, ChipGroup, ErrorNotice, Field } from '../components/ui';
 import {
   IconBack,
   IconCheck,
+  IconChevron,
   IconDownload,
+  IconPlug,
   IconPlus,
+  IconPot,
   IconSort,
+  IconTag,
   IconTrash,
   IconUpload,
 } from '../components/Icons';
@@ -28,6 +33,7 @@ import {
   useSettings,
 } from '../api/hooks';
 import { LOCATION_LABELS } from '../lib/format';
+import { FEATURES, FEATURE_KEYS, useFeatures, type FeatureKey } from '../lib/features';
 import { moveItem } from '../lib/list';
 import { useTheme, type ThemePreference } from '../lib/theme';
 import type { Category, LocationKind, StorageLocation } from '../types';
@@ -46,6 +52,7 @@ export function SettingsPage() {
   const { preference, setPreference } = useTheme();
 
   const settings = useSettings();
+  const features = useFeatures();
   const locations = useLocations();
   const categories = useCategories();
   const saveSettings = useSaveSettings();
@@ -79,6 +86,15 @@ export function SettingsPage() {
         expiry_warn_days: warnDays,
       });
       toast.notify('Einstellungen gespeichert');
+    } catch (error) {
+      toast.warn(error instanceof Error ? error.message : 'Speichern fehlgeschlagen');
+    }
+  }
+
+  async function toggleFeature(key: FeatureKey, value: boolean) {
+    try {
+      const saved = JSON.parse(settings.data?.features ?? '{}');
+      await saveSettings.mutateAsync({ features: JSON.stringify({ ...saved, [key]: value }) });
     } catch (error) {
       toast.warn(error instanceof Error ? error.message : 'Speichern fehlgeschlagen');
     }
@@ -216,6 +232,52 @@ export function SettingsPage() {
           <div className="section-title"><h2 id="theme-heading">Darstellung</h2></div>
           <ChipGroup label="Farbschema" value={preference} onChange={setPreference} options={THEME_OPTIONS} />
           <p className="small muted">Die Auswahl gilt nur auf diesem Gerät.</p>
+        </section>
+
+        {/* Erweiterungen -------------------------------------------------- */}
+        <section aria-labelledby="extras-heading">
+          <div className="section-title"><h2 id="extras-heading">Erweiterungen</h2></div>
+
+          <div className="list">
+            <Link to="/einstellungen/mealie" className="list__item">
+              <span className="list__icon"><IconPot /></span>
+              <span className="list__body">
+                <span className="list__title">Mealie</span>
+                <span className="list__meta"><span className="truncate">Rezepte, Wochenplan, Einkaufsliste</span></span>
+              </span>
+              <span className={features.mealie ? 'badge badge--good' : 'badge'}>{features.mealie ? 'Verbunden' : 'Aus'}</span>
+              <IconChevron size={16} className="list__chevron" />
+            </Link>
+            <Link to="/einstellungen/home-assistant" className="list__item">
+              <span className="list__icon"><IconPlug /></span>
+              <span className="list__body">
+                <span className="list__title">Home Assistant</span>
+                <span className="list__meta"><span className="truncate">Sensoren, Meldungen, Sprache</span></span>
+              </span>
+              <span className={features.home_assistant ? 'badge badge--good' : 'badge'}>{features.home_assistant ? 'An' : 'Aus'}</span>
+              <IconChevron size={16} className="list__chevron" />
+            </Link>
+          </div>
+
+          <div className="list" style={{ marginTop: 'var(--space-3)' }}>
+            {FEATURE_KEYS.filter((key) => key !== 'home_assistant').map((key) => (
+              <div key={key} className="list__item">
+                <Switch
+                  checked={features[key]}
+                  label={FEATURES[key].label}
+                  hint={FEATURES[key].hint}
+                  disabled={!settings.data || saveSettings.isPending}
+                  onChange={(value) => void toggleFeature(key, value)}
+                />
+              </div>
+            ))}
+          </div>
+
+          {features.labels ? (
+            <Link to="/etiketten" className="btn btn--block" style={{ marginTop: 'var(--space-3)' }}>
+              <IconTag size={18} /> Etiketten drucken
+            </Link>
+          ) : null}
         </section>
 
         {/* Lagerorte ------------------------------------------------------ */}

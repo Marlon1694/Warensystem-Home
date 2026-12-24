@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db/index.js';
 import { HttpError } from '../lib/http.js';
+import { parseHomeAssistant } from '../integrations/home-assistant.js';
 import {
   DASHBOARD_TILES,
   DASHBOARD_WIDGETS,
@@ -46,7 +47,7 @@ function safeParse(value) {
   try {
     return JSON.parse(value);
   } catch {
-    throw HttpError.badRequest('dashboard_layout ist kein gültiges JSON');
+    throw HttpError.badRequest('Kein gültiges JSON');
   }
 }
 
@@ -60,7 +61,7 @@ function cleanOptions(type, raw) {
     result.tiles = tiles.length > 0 ? tiles.slice(0, 6) : DASHBOARD_TILES.slice(0, 4);
   }
 
-  if (['expiring', 'shopping', 'low_stock', 'recent', 'location_stock'].includes(type)) {
+  if (['expiring', 'shopping', 'low_stock', 'recent', 'location_stock', 'cooking'].includes(type)) {
     const limit = Number(options.limit);
     result.limit = Number.isInteger(limit) && limit >= 1 && limit <= 50 ? limit : 5;
   }
@@ -86,8 +87,21 @@ function cleanOptions(type, raw) {
   return result;
 }
 
+/** Abschaltbare Funktionen. Fehlt ein Eintrag, gilt die Vorgabe der Oberfläche. */
+const FEATURES = ['put_away', 'scan_date', 'opened', 'min_stock', 'labels', 'home_assistant'];
+
+function parseFeatures(value) {
+  const raw = typeof value === 'string' ? safeParse(value) : value;
+  if (!raw || typeof raw !== 'object') throw HttpError.badRequest('features muss ein Objekt sein');
+  return JSON.stringify(Object.fromEntries(
+    FEATURES.filter((key) => typeof raw[key] === 'boolean').map((key) => [key, raw[key]]),
+  ));
+}
+
 /** Einstellungen, die über die Oberfläche geändert werden dürfen. */
 const EDITABLE = {
+  features: parseFeatures,
+  home_assistant: parseHomeAssistant,
   dashboard_layout: parseDashboard,
   household_name: (value) => String(value).trim().slice(0, 80) || 'Zuhause',
   expiry_warn_days: (value) => {

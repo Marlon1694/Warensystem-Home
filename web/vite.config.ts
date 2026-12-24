@@ -1,10 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { ocrFiles } from './ocr-files.js';
 
 export default defineConfig({
   plugins: [
     react(),
+    ocrFiles(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['apple-touch-icon.png', 'icon.svg'],
@@ -28,10 +30,17 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Nur für das Lesen des MHD und zu groß, um sie jedem Gerät mitzugeben.
+        globIgnores: ['ocr/**'],
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/ocr/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'zeichenerkennung', cacheableResponse: { statuses: [200] } },
+          },
           {
             // Der zuletzt gesehene Bestand bleibt lesbar, wenn der Server im
             // Heimnetz gerade nicht erreichbar ist (z. B. unterwegs).

@@ -30,7 +30,7 @@ export function WidgetOptionsSheet({ widget, open, onClose, onSave }: Props) {
     set('tiles', tiles.includes(key) ? tiles.filter((tile) => tile !== key) : [...tiles, key]);
   };
 
-  const hasLimit = ['expiring', 'shopping', 'low_stock', 'recent', 'location_stock'].includes(widget.type);
+  const hasLimit = ['expiring', 'shopping', 'low_stock', 'recent', 'location_stock', 'cooking'].includes(widget.type);
 
   return (
     <Sheet

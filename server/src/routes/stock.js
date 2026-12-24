@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { db, transaction } from '../db/index.js';
+import { db } from '../db/index.js';
 import { config } from '../config.js';
 import { HttpError } from '../lib/http.js';
 import { deleteRow, now, requireRow, updateRow } from '../lib/repository.js';
 import {
   bookConsumption,
   bookMove,
+  bookOpen,
   bookPurchase,
   getProductWithStock,
   listExpiring,
@@ -21,6 +22,7 @@ import {
   parseId,
   requireNumber,
 } from '../lib/validate.js';
+import { undoable } from '../lib/undo.js';
 
 export const stockRouter = Router();
 
@@ -80,17 +82,19 @@ stockRouter.post('/purchase', (req, res) => {
   const product = requireRow('products', parseId(req.body?.product_id, 'product_id'), 'Artikel');
   const quantity = requireNumber(req.body, 'quantity', { min: 0.001 });
 
-  const batch = transaction(() => bookPurchase({
-    product,
-    locationId: optionalInteger(req.body, 'location_id', { min: 1 }),
-    quantity,
-    bestBefore: optionalDate(req.body, 'best_before') ?? defaultBestBefore(product),
-    price: optionalNumber(req.body, 'price', { min: 0 }),
-    note: optionalText(req.body, 'note'),
-    opened: optionalBoolean(req.body, 'opened') === 1,
+  const result = undoable(`${product.name} eingelagert`, [product.id], () => ({
+    batch: bookPurchase({
+      product,
+      locationId: optionalInteger(req.body, 'location_id', { min: 1 }),
+      quantity,
+      bestBefore: optionalDate(req.body, 'best_before') ?? defaultBestBefore(product),
+      price: optionalNumber(req.body, 'price', { min: 0 }),
+      note: optionalText(req.body, 'note'),
+      opened: optionalBoolean(req.body, 'opened') === 1,
+    }),
   }));
 
-  res.status(201).json({ batch, product: getProductWithStock(product.id) });
+  res.status(201).json({ ...result, product: getProductWithStock(product.id) });
 });
 
 function defaultBestBefore(product) {
@@ -105,7 +109,8 @@ stockRouter.post('/consume', (req, res) => {
   const product = requireRow('products', parseId(req.body?.product_id, 'product_id'), 'Artikel');
   const type = req.body?.type === 'waste' ? 'waste' : 'consume';
 
-  const result = transaction(() => bookConsumption({
+  const label = `${product.name} ${type === 'waste' ? 'entsorgt' : 'verbraucht'}`;
+  const result = undoable(label, [product.id], () => bookConsumption({
     product,
     quantity: requireNumber(req.body, 'quantity', { min: 0.001 }),
     locationId: optionalInteger(req.body, 'location_id', { min: 1 }),
@@ -123,15 +128,29 @@ stockRouter.post('/move', (req, res) => {
   const product = requireRow('products', batch.product_id, 'Artikel');
   const quantity = optionalNumber(req.body, 'quantity', { min: 0.001 }) ?? batch.quantity;
 
-  const moved = transaction(() => bookMove({
-    product,
-    batch,
-    toLocationId: parseId(req.body?.to_location_id, 'to_location_id'),
-    quantity,
-    note: optionalText(req.body, 'note'),
+  const result = undoable(`${product.name} umgelagert`, [product.id], () => ({
+    batch: bookMove({
+      product,
+      batch,
+      toLocationId: parseId(req.body?.to_location_id, 'to_location_id'),
+      quantity,
+      note: optionalText(req.body, 'note'),
+    }),
   }));
 
-  res.json({ batch: moved, product: getProductWithStock(product.id) });
+  res.json({ ...result, product: getProductWithStock(product.id) });
+});
+
+/** Packung öffnen: ab jetzt gilt die Haltbarkeit nach dem Öffnen. */
+stockRouter.post('/batches/:id/open', (req, res) => {
+  const batch = requireRow('stock_items', parseId(req.params.id), 'Bestandsposten');
+  const product = requireRow('products', batch.product_id, 'Artikel');
+  const quantity = optionalNumber(req.body, 'quantity', { min: 0.001 });
+
+  const result = undoable(`${product.name} geöffnet`, [product.id], () => ({
+    batch: bookOpen({ product, batch, quantity }),
+  }));
+  res.json({ ...result, product: getProductWithStock(product.id) });
 });
 
 /** Posten korrigieren: Menge, MHD, Ort oder Anbruch direkt bearbeiten. */
@@ -145,7 +164,8 @@ stockRouter.patch('/batches/:id', (req, res) => {
   const locationId = 'location_id' in body ? parseId(body.location_id, 'location_id') : undefined;
   if (locationId !== undefined) requireRow('locations', locationId, 'Lagerort');
 
-  const result = transaction(() => {
+  const name = requireRow('products', batch.product_id, 'Artikel').name;
+  const result = undoable(`${name} geändert`, [batch.product_id], () => {
     if (quantity !== undefined && round3(quantity) !== round3(batch.quantity)) {
       db().prepare(`
         INSERT INTO movements (product_id, stock_item_id, location_id, type, quantity, unit, note)
@@ -163,7 +183,7 @@ stockRouter.patch('/batches/:id', (req, res) => {
     if (quantity === 0) {
       deleteRow('stock_items', id);
       syncAutoShoppingItem(batch.product_id);
-      return null;
+      return { batch: null };
     }
 
     const updated = updateRow('stock_items', id, {
@@ -177,10 +197,10 @@ stockRouter.patch('/batches/:id', (req, res) => {
     });
 
     syncAutoShoppingItem(batch.product_id);
-    return updated;
+    return { batch: updated };
   });
 
-  res.json({ batch: result, product: getProductWithStock(batch.product_id) });
+  res.json({ ...result, product: getProductWithStock(batch.product_id) });
 });
 
 /** Posten ersatzlos entfernen, ohne ihn als Verbrauch oder Abfall zu werten. */
@@ -188,7 +208,8 @@ stockRouter.delete('/batches/:id', (req, res) => {
   const id = parseId(req.params.id);
   const batch = requireRow('stock_items', id, 'Bestandsposten');
 
-  transaction(() => {
+  const name = requireRow('products', batch.product_id, 'Artikel').name;
+  const result = undoable(`${name} entfernt`, [batch.product_id], () => {
     db().prepare(`
       INSERT INTO movements (product_id, stock_item_id, location_id, type, quantity, unit, note)
       VALUES (?, ?, ?, 'correction', ?, ?, 'Posten gelöscht')
@@ -198,5 +219,5 @@ stockRouter.delete('/batches/:id', (req, res) => {
     syncAutoShoppingItem(batch.product_id);
   });
 
-  res.status(204).end();
+  res.json(result);
 });

@@ -46,7 +46,9 @@ export function Sheet({ title, description, open, onClose, children, footer }: S
     if (!open) return undefined;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      // Liegen zwei Blätter übereinander, schließt nur das obere.
+      const top = [...document.querySelectorAll('.sheet__panel')].at(-1);
+      if (event.key === 'Escape' && top === panelRef.current) onClose();
     };
 
     document.addEventListener('keydown', onKeyDown);

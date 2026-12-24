@@ -54,6 +54,30 @@ was zuerst schlecht wird, angebrochene Packungen zuerst.
 schlägt der Server bei Open Food Facts nach und schlägt Name und Marke vor.
 (Siehe [Barcode-Scanner auf dem iPhone](#barcode-scanner-auf-dem-iphone).)
 
+**Einräumen.** Nach dem Einkauf einen Artikel nach dem anderen scannen: Barcode,
+Datum, Lagerort, weiter. Unbekanntes wird dabei gleich angelegt.
+
+**MHD mit der Kamera.** Der Kamera-Knopf neben jedem Datumsfeld liest das
+aufgedruckte Datum. Die Erkennung läuft auf dem Gerät, das Bild bleibt dort.
+Klappt es bei blassem Druck nicht, lässt sich das Datum als `120327` eintippen.
+
+**Rückgängig.** Nach jeder Buchung lässt sie sich mit einem Tippen zurücknehmen.
+
+**Geöffnete Packungen.** „Packung öffnen“ trennt eine Packung vom Posten. Mit
+hinterlegten Tagen nach dem Öffnen läuft sie entsprechend früher ab.
+
+**Etiketten.** Für Eingefrorenes und Eingemachtes, mit QR-Code, Datum und Menge –
+auf A4 oder für Etikettendrucker mit 62 × 29 mm.
+
+**Mindestbestand nach Verbrauch.** Unter „Auswertung“ schlägt die App vor, wie viel
+sinnvoll vorrätig ist. Grundlage sind mindestens drei Wochen Buchungen.
+
+**Mealie und Home Assistant.** Siehe [Erweiterungen](#erweiterungen).
+
+| Kochen | Wochenplan | Einräumen | Erweiterungen |
+|---|---|---|---|
+| ![Kochen](docs/screenshots/kochen.png) | ![Wochenplan](docs/screenshots/wochenplan.png) | ![Einräumen](docs/screenshots/einraeumen.png) | ![Erweiterungen](docs/screenshots/erweiterungen.png) |
+
 **Einkaufsliste.** Wer einem Artikel einen Mindestbestand gibt, findet ihn
 automatisch auf der Liste, sobald der Vorrat darunter fällt. Nach dem Einkauf
 wandert alles Abgehakte mit einem Tippen zurück in den Bestand.
@@ -324,6 +348,62 @@ Hat der Rechner mehrere oder wechselnde Adressen, lassen sie sich mitgeben:
 node scripts/generate-cert.mjs 192.168.1.42 vorrat.fritz.box
 ```
 
+## Erweiterungen
+
+Alles hier ist freiwillig und lässt sich unter **Einstellungen → Erweiterungen**
+einzeln an- und abschalten. Mealie und Home Assistant sind von Haus aus aus.
+
+### Mealie
+
+Geprüft mit Mealie 3.29.
+
+1. In Mealie unter **Profil → API-Tokens verwalten** ein Token anlegen.
+2. In der App unter **Einstellungen → Mealie** Adresse und Token eintragen.
+
+Danach gibt es unter **Kochen**:
+
+- **Was kann ich kochen?** Alle Rezepte, sortiert danach, was da ist. Rezepte, die
+  bald Ablaufendes verbrauchen, stehen weiter oben.
+- **Wochenplan.** Die Zutaten der nächsten sieben Tage gegen den Bestand. Nur was
+  fehlt, geht auf die Einkaufsliste.
+- **Gekocht.** Schlägt die verbrauchten Mengen vor und bucht nach Bestätigung aus.
+
+Welcher Artikel zu welcher Zutat gehört, errät die App am Namen. Ist sie unsicher,
+fragt sie einmal und merkt sich die Antwort. Bei Dosen und Packungen fragt sie
+nach dem Inhalt, um Gramm umrechnen zu können.
+
+**Einkaufslisten abgleichen** hält die eigene Liste und eine Liste in Mealie gleich
+(Vorgabe: „Wocheneinkauf“). Haken gelten in beide Richtungen, alle zwei Minuten
+und sofort nach Änderungen. Was andere in Mealie eingetragen haben, erscheint hier
+unter „Aus Mealie“ und wird nie gelöscht.
+
+Das Token bleibt auf dem Server. Es steht weder in Sicherungsdateien noch in
+Antworten der App; nach dem Einspielen einer Sicherung auf einem anderen Gerät ist
+es neu einzutragen.
+
+### Home Assistant
+
+Geprüft mit Home Assistant 2026.12. Unter **Einstellungen → Home Assistant** wählen,
+was gewünscht ist, und die Paketdatei erzeugen. Sie gehört nach
+`/config/packages/warensystem.yaml`; in der `configuration.yaml` muss stehen:
+
+```yaml
+homeassistant:
+  packages: !include_dir_named packages
+```
+
+Danach Home Assistant neu starten. Enthalten sind Sensoren für Abgelaufenes, bald
+Fälliges, Nachzukaufendes und die Einkaufsliste, auf Wunsch außerdem:
+
+- morgens eine Meldung, was bald abläuft, mit passendem Rezept;
+- eine Warnung mit Inhaltsliste, wenn das Gefrierfach zu warm wird (braucht einen
+  Temperatursensor);
+- Sprache: „Milch ist leer“ bucht eine Packung aus, „Milch ist alle“ den ganzen
+  Rest, „Haben wir noch Milch?“ nennt Menge, Ort und Haltbarkeit.
+
+Home Assistant fragt die App ab, nicht umgekehrt – die App braucht keinen Zugang
+zum Smart Home. Nach geänderten Optionen die Datei neu erzeugen und ersetzen.
+
 ## Dauerbetrieb
 
 **Mit dem Installationsskript** richtet sich der systemd-Dienst von selbst
@@ -385,6 +465,10 @@ nach Name und Marke. Übertragen wird dabei nur die Nummer des Strichcodes. Mit
 `OFF_ENABLED=false` lässt sich auch das abschalten – Artikel werden dann von Hand
 angelegt.
 
+Mealie und Home Assistant sprechen nur im eigenen Netz mit der App und erst, wenn
+sie eingerichtet sind. Die Erkennung des MHD läuft auf dem Gerät; ihre Dateien
+liefert der eigene Server.
+
 ## Entwicklung
 
 ```bash
@@ -408,6 +492,7 @@ server/          Node-Server: REST-API und Auslieferung der Oberfläche
   src/db/        SQLite-Schema, Migrationen, Startdaten
   src/lib/       Fachlogik (Buchungen, FEFO, Einkaufsliste), Validierung
   src/routes/    Endpunkte je Bereich
+  src/integrations/  Mealie und Home Assistant
   test/          Integrationstests gegen die laufende API
 web/             Oberfläche: React, TypeScript, Vite, PWA
   src/api/       Zugriff auf die REST-API
@@ -455,9 +540,12 @@ Alle Endpunkte liegen unter `/api` und sprechen JSON.
 | Lagerorte | `GET/POST /locations`, `PATCH/DELETE /locations/:id`, `PUT /locations/order` |
 | Warengruppen | `GET/POST /categories`, `PATCH/DELETE /categories/:id`, `PUT /categories/order` |
 | Artikel | `GET/POST /products`, `GET/PATCH/DELETE /products/:id`, `GET /products/by-barcode/:code` |
-| Bestand | `POST /stock/purchase`, `POST /stock/consume`, `POST /stock/move`, `PATCH/DELETE /stock/batches/:id`, `GET /stock/batches`, `GET /stock/expiring` |
+| Bestand | `POST /stock/purchase`, `POST /stock/consume`, `POST /stock/move`, `PATCH/DELETE /stock/batches/:id`, `POST /stock/batches/:id/open`, `GET /stock/batches`, `GET /stock/expiring` |
 | Einkaufsliste | `GET/POST /shopping`, `PATCH/DELETE /shopping/:id`, `POST /shopping/:id/purchase`, `POST /shopping/clear-done` |
-| Auswertung | `GET /stats/overview`, `/stats/activity`, `/stats/top`, `/stats/waste`, `/stats/recent` |
+| Auswertung | `GET /stats/overview`, `/stats/activity`, `/stats/top`, `/stats/waste`, `/stats/recent`, `/stats/min-stock` |
+| Rückgängig | `POST /undo/:token` – das Token steht in der Antwort jeder Buchung |
+| Mealie | `GET/PUT/DELETE /mealie/config`, `GET /mealie/recipes`, `GET /mealie/recipes/:slug`, `POST /mealie/recipes/:slug/cooked`, `GET /mealie/plan`, `POST /mealie/plan/shopping`, `PUT /mealie/links`, `GET /mealie/shopping` |
+| Home Assistant | `GET /ha/state`, `GET /ha/package`, `POST /ha/leer`, `POST /ha/frage` |
 | Barcode | `GET /barcode/:code` |
 | Einstellungen | `GET/PUT /settings`, `GET /settings/meta` (inkl. `dashboard_layout`) |
 | Sicherung | `GET /backup/export`, `POST /backup/import`, `POST /backup/reset-stock` |

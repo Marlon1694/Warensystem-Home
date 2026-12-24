@@ -14,9 +14,12 @@ import {
   IconTrash,
 } from '../Icons';
 import { useToast } from '../Toast';
+import { RecipeRow } from '../../pages/CookingPage';
+import { useFeatures } from '../../lib/features';
 import {
   useBatches,
   useConsume,
+  useCookable,
   useExpiring,
   useLocations,
   useOverview,
@@ -129,7 +132,7 @@ function ExpiringWidget({ widget, warnDays }: WidgetProps) {
     setAsking(null);
 
     try {
-      await consume.mutateAsync({
+      const { undo } = await consume.mutateAsync({
         product_id: batch.product_id,
         stock_item_id: batch.id,
         quantity: batch.quantity,
@@ -138,6 +141,7 @@ function ExpiringWidget({ widget, warnDays }: WidgetProps) {
       toast.notify(
         `${formatQuantity(batch.quantity, batch.unit)} ${batch.product_name} ` +
         `${type === 'consume' ? 'verbraucht' : 'entsorgt'}`,
+        undo,
       );
     } catch (error) {
       toast.warn(error instanceof Error ? error.message : 'Buchung fehlgeschlagen');
@@ -471,7 +475,33 @@ function NoteWidget({ widget }: WidgetProps) {
 
 /* ------------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------------ */
+/* Kochen                                                                    */
+/* ------------------------------------------------------------------------ */
+
+function CookingWidget({ widget }: WidgetProps) {
+  const features = useFeatures();
+  const recipes = useCookable(features.mealie);
+
+  return (
+    <Section title="Was kann ich kochen?" action={<Link to="/kochen" className="small">Alle</Link>}>
+      {!features.mealie ? (
+        <p className="small muted">Dafür muss <Link to="/einstellungen/mealie">Mealie verbunden</Link> sein.</p>
+      ) : recipes.isPending ? <ListSkeleton rows={3} /> : recipes.isError ? (
+        <p className="small muted">{recipes.error.message}</p>
+      ) : (
+        <ul className="list">
+          {recipes.data.slice(0, limitOf(widget, 3)).map((recipe) => (
+            <li key={recipe.id}><RecipeRow recipe={recipe} /></li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 const RENDERERS = {
+  cooking: CookingWidget,
   stats: StatsWidget,
   expiring: ExpiringWidget,
   locations: LocationsWidget,

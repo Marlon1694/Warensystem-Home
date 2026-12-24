@@ -123,6 +123,16 @@ h1 {
   letter-spacing: -0.015em;
 }
 
+/* Lange Rezept- und Artikelnamen brechen um, statt abgeschnitten zu werden. */
+.app__title h1 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .app__subtitle {
   color: var(--ink-secondary);
   font-size: 0.8125rem;

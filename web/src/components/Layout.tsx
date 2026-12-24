@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Logo } from './Art';
-import { IconCart, IconChart, IconHome, IconScan, IconSettings, IconStock } from './Icons';
+import { IconCart, IconChart, IconHome, IconPot, IconPutAway, IconScan, IconSettings, IconStock } from './Icons';
 import { useOverview } from '../api/hooks';
+import { useFeatures } from '../lib/features';
 
 const TABS = [
   { to: '/', label: 'Übersicht', Icon: IconHome, end: true },
@@ -24,6 +25,7 @@ interface LayoutProps {
 
 export function Layout({ title, subtitle, actions, leading, home = false, children }: LayoutProps) {
   const overview = useOverview();
+  const features = useFeatures();
   const openShoppingItems = overview.data?.shopping_open ?? 0;
 
   return (
@@ -67,6 +69,19 @@ export function Layout({ title, subtitle, actions, leading, home = false, childr
             ) : null}
           </NavLink>
         ))}
+
+        {features.put_away ? (
+          <NavLink to="/einraeumen" className="nav__item nav__extra">
+            <span className="nav__icon-wrap"><IconPutAway size={23} /></span>
+            Einräumen
+          </NavLink>
+        ) : null}
+        {features.mealie ? (
+          <NavLink to="/kochen" className="nav__item nav__extra">
+            <span className="nav__icon-wrap"><IconPot size={23} /></span>
+            Kochen
+          </NavLink>
+        ) : null}
 
         <NavLink to="/einstellungen" className="nav__item nav__settings">
           <span className="nav__icon-wrap"><IconSettings size={23} /></span>

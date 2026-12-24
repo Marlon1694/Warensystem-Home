@@ -13,8 +13,8 @@ import {
   IconPlus,
   IconRefresh,
   IconSettings,
-  IconTrash,
-} from '../components/Icons';
+  IconTrash, IconPot, IconPutAway } from '../components/Icons';
+import { useFeatures } from '../lib/features';
 import { useToast } from '../components/Toast';
 import { useLocations, useOverview, useSaveSettings, useSettings } from '../api/hooks';
 import { useWideScreen } from '../lib/media';
@@ -32,6 +32,7 @@ import {
 
 export function DashboardPage() {
   const settings = useSettings();
+  const features = useFeatures();
   const overview = useOverview();
   const locations = useLocations();
   const saveSettings = useSaveSettings();
@@ -143,6 +144,13 @@ export function DashboardPage() {
             <GroceryBag className="hero__art" />
           </section>
         )}
+
+        {!editing && (features.put_away || features.mealie) ? (
+          <nav className="quick narrow-only" aria-label="Schnellzugriff">
+            {features.put_away ? <Link to="/einraeumen"><IconPutAway /> Einräumen</Link> : null}
+            {features.mealie ? <Link to="/kochen"><IconPot /> Kochen</Link> : null}
+          </nav>
+        ) : null}
 
         {editing ? layout.map((widget, index) => (
             <div key={widget.id} className="widget-edit">

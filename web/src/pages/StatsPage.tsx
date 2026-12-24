@@ -1,3 +1,7 @@
+import { ProductArt } from '../components/Art';
+import { useToast } from '../components/Toast';
+import { useFeatures } from '../lib/features';
+import { useMinStockHints, useUpdateProduct } from '../api/hooks';
 import { useState } from 'react';
 import { Layout } from '../components/Layout';
 import { DailyChart } from '../components/charts/DailyChart';
@@ -14,6 +18,7 @@ const PERIODS = [
 ];
 
 export function StatsPage() {
+  const features = useFeatures();
   const [days, setDays] = useState(30);
 
   const activity = useActivity(days);
@@ -101,6 +106,8 @@ export function StatsPage() {
           </div>
         </section>
 
+        {features.min_stock ? <MinStockHints /> : null}
+
         {/* Verschwendung --------------------------------------------------- */}
         <section aria-labelledby="waste-heading">
           <div className="section-title">
@@ -159,5 +166,45 @@ export function StatsPage() {
         </section>
       </div>
     </Layout>
+  );
+}
+
+/** Was regelmäßig verbraucht wird, soll nicht ausgehen: Vorschlag je Artikel. */
+function MinStockHints() {
+  const hints = useMinStockHints(true);
+  const update = useUpdateProduct();
+  const toast = useToast();
+  if (!hints.data || hints.data.length === 0) return null;
+
+  return (
+    <section aria-labelledby="min-stock-heading">
+      <div className="section-title"><h2 id="min-stock-heading">Mindestbestand anpassen?</h2></div>
+      <ul className="list">
+        {hints.data.map((hint) => (
+          <li key={hint.id} className="list__item">
+            <ProductArt name={hint.name} category={hint.category_name} imageUrl={hint.image_url} size="sm" />
+            <div className="list__body">
+              <div className="list__title">{hint.name}</div>
+              <div className="list__meta">
+                <span className="truncate">
+                  {formatQuantity(Math.round(hint.weekly * 10) / 10, hint.unit)} je Woche · jetzt {hint.min_stock > 0 ? formatQuantity(hint.min_stock) : 'keiner'}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn--small"
+              disabled={update.isPending}
+              onClick={() => update.mutate({ id: hint.id, min_stock: hint.suggested }, {
+                onSuccess: () => toast.notify(`${hint.name}: Mindestbestand ${formatQuantity(hint.suggested, hint.unit)}`),
+                onError: (error) => toast.warn(error.message),
+              })}
+            >
+              Auf {formatQuantity(hint.suggested, hint.unit)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

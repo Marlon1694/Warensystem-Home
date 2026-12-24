@@ -3,6 +3,13 @@ import type { UseMutationOptions } from '@tanstack/react-query';
 import { api } from './client';
 import type {
   ActivitySeries,
+  Booked,
+  CookableRecipe,
+  MealPlan,
+  MealieConfig,
+  MealieShopping,
+  MinStockHint,
+  RecipeDetail,
   BarcodeLookup,
   Category,
   ExpiringBatch,
@@ -179,7 +186,7 @@ function useInvalidateStock() {
   const client = useQueryClient();
 
   return () => {
-    for (const key of ['products', 'product', 'batches', 'expiring', 'shopping', 'overview', 'activity', 'top', 'waste', 'recent', 'locations', 'settings']) {
+    for (const key of ['products', 'product', 'batches', 'expiring', 'shopping', 'overview', 'activity', 'top', 'waste', 'recent', 'locations', 'settings', 'mealie', 'min-stock']) {
       void client.invalidateQueries({ queryKey: [key] });
     }
   };
@@ -219,7 +226,7 @@ export interface PurchaseInput {
 }
 
 export function usePurchase() {
-  return useStockMutation((input: PurchaseInput) => api.post('/stock/purchase', input));
+  return useStockMutation((input: PurchaseInput) => api.post<Booked>('/stock/purchase', input));
 }
 
 export interface ConsumeInput {
@@ -232,21 +239,21 @@ export interface ConsumeInput {
 }
 
 export function useConsume() {
-  return useStockMutation((input: ConsumeInput) => api.post('/stock/consume', input));
+  return useStockMutation((input: ConsumeInput) => api.post<Booked>('/stock/consume', input));
 }
 
 export function useMoveBatch() {
   return useStockMutation((input: { stock_item_id: number; to_location_id: number; quantity?: number }) =>
-    api.post('/stock/move', input));
+    api.post<Booked>('/stock/move', input));
 }
 
 export function useUpdateBatch() {
   return useStockMutation(({ id, ...patch }: { id: number } & Record<string, unknown>) =>
-    api.patch(`/stock/batches/${id}`, patch));
+    api.patch<Booked>(`/stock/batches/${id}`, patch));
 }
 
 export function useDeleteBatch() {
-  return useStockMutation((id: number) => api.del(`/stock/batches/${id}`));
+  return useStockMutation((id: number) => api.del<Booked>(`/stock/batches/${id}`));
 }
 
 export function useCreateProduct() {
@@ -272,12 +279,12 @@ export function useUpdateShoppingItem() {
 }
 
 export function useDeleteShoppingItem() {
-  return useStockMutation((id: number) => api.del(`/shopping/${id}`));
+  return useStockMutation((id: number) => api.del<Booked>(`/shopping/${id}`));
 }
 
 export function usePurchaseShoppingItem() {
   return useStockMutation(({ id, ...input }: { id: number } & Record<string, unknown>) =>
-    api.post(`/shopping/${id}/purchase`, input));
+    api.post<Booked>(`/shopping/${id}/purchase`, input));
 }
 
 export function useClearDoneShoppingItems() {
@@ -357,4 +364,90 @@ export function useBarcodeLookup() {
   return useMutation<BarcodeLookup, Error, string>({
     mutationFn: (code: string) => api.get<BarcodeLookup>(`/barcode/${code}`),
   });
+}
+
+export function useOpenBatch() {
+  return useStockMutation((id: number) => api.post<Booked>(`/stock/batches/${id}/open`));
+}
+
+export function useMinStockHints(enabled: boolean) {
+  return useQuery({
+    queryKey: ['min-stock'],
+    queryFn: () => api.get<MinStockHint[]>('/stats/min-stock'),
+    enabled,
+  });
+}
+
+/* ----------------------------------------------------------------------- */
+/* Mealie                                                                   */
+/* ----------------------------------------------------------------------- */
+
+export function useMealieConfig() {
+  return useQuery({ queryKey: ['mealie', 'config'], queryFn: () => api.get<MealieConfig>('/mealie/config') });
+}
+
+export function useSaveMealieConfig() {
+  return useStockMutation((input: Partial<MealieConfig> & { token?: string }) =>
+    api.put<MealieConfig>('/mealie/config', input));
+}
+
+export function useForgetMealie() {
+  return useStockMutation(() => api.del<MealieConfig>('/mealie/config'));
+}
+
+export function useCookable(enabled = true) {
+  return useQuery({
+    queryKey: ['mealie', 'recipes'],
+    queryFn: () => api.get<CookableRecipe[]>('/mealie/recipes'),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useRecipe(slug: string, servings: number | null) {
+  return useQuery({
+    queryKey: ['mealie', 'recipe', slug, servings],
+    queryFn: () => api.get<RecipeDetail>(`/mealie/recipes/${encodeURIComponent(slug)}`, { servings }),
+    // Beim Ändern der Portionen bleibt die Liste stehen, bis die neue da ist.
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useMealPlan(enabled = true) {
+  return useQuery({
+    queryKey: ['mealie', 'plan'],
+    queryFn: () => api.get<MealPlan>('/mealie/plan'),
+    enabled,
+  });
+}
+
+export function useAddMissing() {
+  return useStockMutation((ids: string[]) =>
+    api.post<{ added: number; target: string }>('/mealie/plan/shopping', { ids }));
+}
+
+export function useCooked() {
+  return useStockMutation(({ slug, ...input }: {
+    slug: string; name: string; items: Array<{ product_id: number; quantity: number }>;
+  }) => api.post<Booked & { booked: number }>(`/mealie/recipes/${encodeURIComponent(slug)}/cooked`, input));
+}
+
+export function useLinkFood() {
+  return useStockMutation((input: {
+    key: string; name: string; mode: 'product' | 'always' | 'none' | 'auto'; product_id?: number;
+  }) => api.put('/mealie/links', input));
+}
+
+export function useMealieShopping(enabled: boolean) {
+  return useQuery({
+    queryKey: ['mealie', 'shopping'],
+    queryFn: () => api.get<MealieShopping>('/mealie/shopping'),
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useCheckMealieItem() {
+  return useStockMutation(({ id, done }: { id: string; done: boolean }) =>
+    api.patch(`/mealie/shopping/${id}`, { done }));
 }
