@@ -63,7 +63,7 @@ export function saveConfig({ enabled, url, token, list, sync }) {
       if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error();
       clean = `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
     } catch {
-      throw HttpError.badRequest('Die Adresse muss vollständig sein, z. B. http://192.168.2.227:9925');
+      throw HttpError.badRequest('Die Adresse muss vollständig sein, z. B. http://192.168.2.10:9925');
     }
     saveSetting('mealie_url', clean);
   }
