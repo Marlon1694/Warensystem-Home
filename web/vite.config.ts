@@ -42,6 +42,12 @@ export default defineConfig({
             options: { cacheName: 'zeichenerkennung', cacheableResponse: { statuses: [200] } },
           },
           {
+            // Liest mehrere Barcodes aus einem Foto; wird erst dann geladen.
+            urlPattern: ({ url }) => url.pathname.endsWith('.wasm'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'barcode-fotos', expiration: { maxEntries: 2 }, cacheableResponse: { statuses: [200] } },
+          },
+          {
             // Der zuletzt gesehene Bestand bleibt lesbar, wenn der Server im
             // Heimnetz gerade nicht erreichbar ist (z. B. unterwegs).
             urlPattern: ({ url }) => url.pathname.startsWith('/api/'),

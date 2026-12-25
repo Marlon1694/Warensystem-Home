@@ -6,6 +6,9 @@ import type {
   Booked,
   CookableRecipe,
   MealPlan,
+  Undo,
+  GeminiConfig,
+  IntakeBooking,
   MealieConfig,
   MealieShopping,
   MinStockHint,
@@ -379,6 +382,26 @@ export function useMinStockHints(enabled: boolean) {
 }
 
 /* ----------------------------------------------------------------------- */
+/* Mehrere auf einmal, Gemini                                                */
+/* ------------------------------------------------------------------------ */
+
+export function useStoreMany() {
+  return useStockMutation((items: IntakeBooking[]) => api.post<{ stored: number; created: number; undo: Undo }>('/intake/store', { items }));
+}
+
+export function useGeminiConfig() {
+  return useQuery({ queryKey: ['gemini'], queryFn: () => api.get<GeminiConfig>('/intake/ai') });
+}
+
+export function useSaveGemini() {
+  return useStockMutation((input: { key?: string; model: string }) => api.put<GeminiConfig>('/intake/ai', input));
+}
+
+export function useForgetGemini() {
+  return useStockMutation(() => api.del<GeminiConfig>('/intake/ai'));
+}
+
+/* ------------------------------------------------------------------------ */
 /* Mealie                                                                   */
 /* ----------------------------------------------------------------------- */
 

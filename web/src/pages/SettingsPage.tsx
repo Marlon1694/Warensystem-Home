@@ -13,6 +13,7 @@ import {
   IconPlug,
   IconPlus,
   IconPot,
+  IconSpark,
   IconSort,
   IconTag,
   IconTrash,
@@ -255,6 +256,15 @@ export function SettingsPage() {
                 <span className="list__meta"><span className="truncate">Sensoren, Meldungen, Sprache</span></span>
               </span>
               <span className={features.home_assistant ? 'badge badge--good' : 'badge'}>{features.home_assistant ? 'An' : 'Aus'}</span>
+              <IconChevron size={16} className="list__chevron" />
+            </Link>
+            <Link to="/einstellungen/gemini" className="list__item">
+              <span className="list__icon"><IconSpark /></span>
+              <span className="list__body">
+                <span className="list__title">Gemini</span>
+                <span className="list__meta"><span className="truncate">Lebensmittel auf Fotos erkennen</span></span>
+              </span>
+              <span className={features.gemini ? 'badge badge--good' : 'badge'}>{features.gemini ? 'An' : 'Aus'}</span>
               <IconChevron size={16} className="list__chevron" />
             </Link>
           </div>

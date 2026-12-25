@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ProductArt } from '../components/Art';
 import { BackButton } from '../components/BackButton';
 import { BarcodeCamera } from '../components/BarcodeCamera';
 import { DateField } from '../components/DateField';
-import { IconCheck, IconPlus } from '../components/Icons';
+import { IconCheck, IconPlus, IconStock } from '../components/Icons';
 import { Layout } from '../components/Layout';
 import { Sheet } from '../components/Sheet';
 import { Field, QuantityStepper } from '../components/ui';
@@ -23,6 +24,7 @@ import {
   useUpdateProduct,
 } from '../api/hooks';
 import { addDaysIso, formatDate, formatQuantity } from '../lib/format';
+import { useFeatures } from '../lib/features';
 import { productFromLabel } from '../lib/scan-code';
 import type { Product, ShoppingItem } from '../types';
 
@@ -51,6 +53,7 @@ export function PutAwayPage() {
   const list = useShoppingList();
   const lookup = useBarcodeLookup();
   const toast = useToast();
+  const features = useFeatures();
   const [hand, setHand] = useState<InHand | null>(null);
   const [stored, setStored] = useState<Stored[]>([]);
   const [code, setCode] = useState('');
@@ -127,6 +130,10 @@ export function PutAwayPage() {
           />
           <button type="submit" className="btn" disabled={!code.trim() || lookup.isPending}>Suchen</button>
         </form>
+
+        {features.bulk ? (
+          <Link to="/einraeumen/mehrere" className="btn btn--tint btn--block"><IconStock size={18} /> Mehrere auf einmal</Link>
+        ) : null}
 
         <button
           type="button"

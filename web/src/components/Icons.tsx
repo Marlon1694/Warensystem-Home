@@ -88,6 +88,10 @@ export const IconPlug = (p: IconProps) => (
   <Icon {...p} tone={<><path d="M7 9h10v2.6a5 5 0 0 1-10 0Z" /></>}><path d="M7 9h10v2.6a5 5 0 0 1-10 0Z" /><path d="M9.4 9V4M14.6 9V4M12 16.6v4" /></Icon>
 );
 
+export const IconSpark = (p: IconProps) => (
+  <Icon {...p} tone={<path d="M10.5 5.5c.6 4 2 5.4 6 6-4 .6-5.4 2-6 6-.6-4-2-5.4-6-6 4-.6 5.4-2 6-6Z" />}><path d="M10.5 5.5c.6 4 2 5.4 6 6-4 .6-5.4 2-6 6-.6-4-2-5.4-6-6 4-.6 5.4-2 6-6ZM18 3.4v3.8M16.1 5.3h3.8M18.4 17v3.2M16.8 18.6H20" /></Icon>
+);
+
 export const IconPlus = (p: IconProps) => (
   <Icon {...p}><path d="M12 5.2v13.6M5.2 12h13.6" /></Icon>
 );

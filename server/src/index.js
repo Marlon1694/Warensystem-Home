@@ -19,6 +19,7 @@ import { settingsRouter } from './routes/settings.js';
 import { mealieRouter } from './routes/mealie.js';
 import { homeAssistantRouter } from './routes/home-assistant.js';
 import { startShoppingSync } from './integrations/mealie-shopping.js';
+import { intakeRouter } from './routes/intake.js';
 import { undo } from './lib/undo.js';
 import { backupRouter, scheduleBackups } from './routes/backup.js';
 
@@ -42,6 +43,7 @@ export function createApp() {
   app.use('/api/settings', settingsRouter);
   app.use('/api/backup', backupRouter);
   app.use('/api/mealie', mealieRouter);
+  app.use('/api/intake', intakeRouter);
   app.use('/api/ha', homeAssistantRouter);
   app.post('/api/undo/:token', (req, res) => res.json(undo(req.params.token)));
 

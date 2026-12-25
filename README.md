@@ -57,6 +57,18 @@ schlägt der Server bei Open Food Facts nach und schlägt Name und Marke vor.
 **Einräumen.** Nach dem Einkauf einen Artikel nach dem anderen scannen: Barcode,
 Datum, Lagerort, weiter. Unbekanntes wird dabei gleich angelegt.
 
+**Mehrere auf einmal.** Unter „Einräumen“ für den ganzen Einkauf:
+
+- **Fotos:** Mehrere Packungen je Foto sind in Ordnung, alle Barcodes werden
+  gelesen und gezählt. Das geschieht auf dem Gerät.
+- **Bestellung:** Den Text der Bestellbestätigung einfügen, etwa vom Fleischversand.
+  Die App liest Artikel, Menge, Gewicht und Preis heraus. Ein getippter Zettel geht
+  auch.
+
+Danach kommt eine Liste zum Prüfen. Gebucht wird erst auf Knopfdruck, und alles
+lässt sich mit einem Tippen zurücknehmen. Was es noch nicht gibt, wird angelegt.
+Mit [Gemini](#gemini) werden auch Lebensmittel ohne Barcode erkannt.
+
 **MHD mit der Kamera.** Der Kamera-Knopf neben jedem Datumsfeld liest das
 aufgedruckte Datum. Die Erkennung läuft auf dem Gerät, das Bild bleibt dort.
 Klappt es bei blassem Druck nicht, lässt sich das Datum als `120327` eintippen.
@@ -74,9 +86,9 @@ sinnvoll vorrätig ist. Grundlage sind mindestens drei Wochen Buchungen.
 
 **Mealie und Home Assistant.** Siehe [Erweiterungen](#erweiterungen).
 
-| Kochen | Wochenplan | Einräumen | Erweiterungen |
-|---|---|---|---|
-| ![Kochen](docs/screenshots/kochen.png) | ![Wochenplan](docs/screenshots/wochenplan.png) | ![Einräumen](docs/screenshots/einraeumen.png) | ![Erweiterungen](docs/screenshots/erweiterungen.png) |
+| Kochen | Wochenplan | Einräumen | Erweiterungen | Mehrere auf einmal |
+|---|---|---|---|---|
+| ![Kochen](docs/screenshots/kochen.png) | ![Wochenplan](docs/screenshots/wochenplan.png) | ![Einräumen](docs/screenshots/einraeumen.png) | ![Erweiterungen](docs/screenshots/erweiterungen.png) | ![Mehrere auf einmal](docs/screenshots/mehrere.png) |
 
 **Einkaufsliste.** Wer einem Artikel einen Mindestbestand gibt, findet ihn
 automatisch auf der Liste, sobald der Vorrat darunter fällt. Nach dem Einkauf
@@ -351,7 +363,7 @@ node scripts/generate-cert.mjs 192.168.1.42 vorrat.fritz.box
 ## Erweiterungen
 
 Alles hier ist freiwillig und lässt sich unter **Einstellungen → Erweiterungen**
-einzeln an- und abschalten. Mealie und Home Assistant sind von Haus aus aus.
+einzeln an- und abschalten. Mealie, Home Assistant und Gemini sind von Haus aus aus.
 
 ### Mealie
 
@@ -403,6 +415,17 @@ Fälliges, Nachzukaufendes und die Einkaufsliste, auf Wunsch außerdem:
 
 Home Assistant fragt die App ab, nicht umgekehrt – die App braucht keinen Zugang
 zum Smart Home. Nach geänderten Optionen die Datei neu erzeugen und ersetzen.
+
+### Gemini
+
+Erkennt auf Fotos Lebensmittel ohne Barcode und liest Bestellungen, mit denen die
+App allein nicht zurechtkommt. Nötig ist ein API-Schlüssel aus Google AI Studio,
+einzutragen unter **Einstellungen → Gemini**. Je nach Tarif kostet die Nutzung etwas.
+
+Fotos oder Text gehen dabei an Google, aber nur, wenn man es beim Einlesen
+auswählt. Zeilen, die nach Anschrift oder Zahlung aussehen, lässt die App weg;
+verlassen sollte man sich darauf nicht. Der Schlüssel bleibt auf dem Server und
+steht nicht in Sicherungsdateien.
 
 ## Dauerbetrieb
 
@@ -467,7 +490,8 @@ angelegt.
 
 Mealie und Home Assistant sprechen nur im eigenen Netz mit der App und erst, wenn
 sie eingerichtet sind. Die Erkennung des MHD läuft auf dem Gerät; ihre Dateien
-liefert der eigene Server.
+liefert der eigene Server. Gemini ist die Ausnahme: Was man dort auswählt, geht an
+Google.
 
 ## Entwicklung
 
@@ -492,7 +516,7 @@ server/          Node-Server: REST-API und Auslieferung der Oberfläche
   src/db/        SQLite-Schema, Migrationen, Startdaten
   src/lib/       Fachlogik (Buchungen, FEFO, Einkaufsliste), Validierung
   src/routes/    Endpunkte je Bereich
-  src/integrations/  Mealie und Home Assistant
+  src/integrations/  Mealie, Home Assistant und Gemini
   test/          Integrationstests gegen die laufende API
 web/             Oberfläche: React, TypeScript, Vite, PWA
   src/api/       Zugriff auf die REST-API
@@ -545,6 +569,7 @@ Alle Endpunkte liegen unter `/api` und sprechen JSON.
 | Auswertung | `GET /stats/overview`, `/stats/activity`, `/stats/top`, `/stats/waste`, `/stats/recent`, `/stats/min-stock` |
 | Rückgängig | `POST /undo/:token` – das Token steht in der Antwort jeder Buchung |
 | Mealie | `GET/PUT/DELETE /mealie/config`, `GET /mealie/recipes`, `GET /mealie/recipes/:slug`, `POST /mealie/recipes/:slug/cooked`, `GET /mealie/plan`, `POST /mealie/plan/shopping`, `PUT /mealie/links`, `GET /mealie/shopping` |
+| Mehrere auf einmal | `POST /intake/text`, `POST /intake/codes`, `POST /intake/store`, `GET/PUT/DELETE /intake/ai`, `POST /intake/ai/photos`, `POST /intake/ai/text` |
 | Home Assistant | `GET /ha/state`, `GET /ha/package`, `POST /ha/leer`, `POST /ha/frage` |
 | Barcode | `GET /barcode/:code` |
 | Einstellungen | `GET/PUT /settings`, `GET /settings/meta` (inkl. `dashboard_layout`) |

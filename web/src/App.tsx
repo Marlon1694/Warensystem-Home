@@ -10,6 +10,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { CookingPage } from './pages/CookingPage';
 import { RecipePage } from './pages/RecipePage';
 import { MealieSettingsPage } from './pages/MealieSettingsPage';
+import { GeminiSettingsPage } from './pages/GeminiSettingsPage';
 import { HomeAssistantPage } from './pages/HomeAssistantPage';
 import { applyStoredTheme } from './lib/theme';
 
@@ -20,6 +21,7 @@ applyStoredTheme();
 const ScanPage = lazy(() => import('./pages/ScanPage').then((m) => ({ default: m.ScanPage })));
 
 const PutAwayPage = lazy(() => import('./pages/PutAwayPage').then((m) => ({ default: m.PutAwayPage })));
+const BulkIntakePage = lazy(() => import('./pages/BulkIntakePage').then((m) => ({ default: m.BulkIntakePage })));
 const LabelsPage = lazy(() => import('./pages/LabelsPage').then((m) => ({ default: m.LabelsPage })));
 
 export function App() {
@@ -46,6 +48,8 @@ export function App() {
         <Route path="/einstellungen" element={<SettingsPage />} />
         <Route path="/einstellungen/mealie" element={<MealieSettingsPage />} />
         <Route path="/einstellungen/home-assistant" element={<HomeAssistantPage />} />
+        <Route path="/einstellungen/gemini" element={<GeminiSettingsPage />} />
+        <Route path="/einraeumen/mehrere" element={<BulkIntakePage />} />
         <Route path="/einraeumen" element={<PutAwayPage />} />
         <Route path="/etiketten" element={<LabelsPage />} />
         <Route path="/kochen" element={<CookingPage />} />

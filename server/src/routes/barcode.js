@@ -26,15 +26,12 @@ barcodeRouter.get('/:code', async (req, res) => {
     return res.json({ source: 'local', barcode, product: getProductWithStock(known.id) });
   }
 
-  if (!config.openFoodFacts.enabled) {
-    return res.json({ source: 'none', barcode, product: null, suggestion: null });
-  }
-
   const suggestion = await lookupOpenFoodFacts(barcode);
   return res.json({ source: suggestion ? 'openfoodfacts' : 'none', barcode, product: null, suggestion });
 });
 
-async function lookupOpenFoodFacts(barcode) {
+export async function lookupOpenFoodFacts(barcode) {
+  if (!config.openFoodFacts.enabled) return null;
   const fields = ['product_name', 'product_name_de', 'brands', 'quantity', 'image_front_small_url'];
   const url = `${config.openFoodFacts.baseUrl}/api/v2/product/${barcode}.json?fields=${fields.join(',')}`;
 

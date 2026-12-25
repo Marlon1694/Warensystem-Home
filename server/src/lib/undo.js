@@ -28,7 +28,8 @@ function restore(table, row) {
 
 /**
  * Führt eine Buchung aus und merkt sich den Stand davor. Betroffen sind immer
- * ganze Artikel: das ist überschaubar und deckt jede Buchungsart ab.
+ * ganze Artikel: das ist überschaubar und deckt jede Buchungsart ab. Legt fn
+ * neue Artikel an, trägt es ihre Nummern in die Liste ein, die es bekommt.
  */
 export function undoable(label, productIds, fn, { shoppingIds = [] } = {}) {
   return transaction((handle) => {
@@ -40,11 +41,14 @@ export function undoable(label, productIds, fn, { shoppingIds = [] } = {}) {
     ];
     const lastMovement = handle.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM movements').get().id;
 
-    const result = fn(handle);
+    const created = [];
+    const result = fn(handle, created);
+    products.push(...created);
 
     const token = randomBytes(12).toString('hex');
     const snapshot = {
       products,
+      created,
       stock,
       shopping,
       after: fingerprint(rowsFor('stock_items', 'product_id', products)),
@@ -83,6 +87,12 @@ export function undo(token) {
       handle.prepare('UPDATE shopping_items SET done = ? WHERE id = ?').run(row.done, row.id);
     }
     for (const id of snapshot.products) syncAutoShoppingItem(id);
+    // Eigens angelegte Artikel verschwinden wieder, solange nichts an ihnen hängt.
+    for (const id of snapshot.created ?? []) {
+      handle.prepare(`DELETE FROM products WHERE id = ?1
+        AND NOT EXISTS (SELECT 1 FROM movements WHERE product_id = ?1)
+        AND NOT EXISTS (SELECT 1 FROM shopping_items WHERE product_id = ?1)`).run(id);
+    }
 
     handle.prepare('DELETE FROM undo_log WHERE token = ?').run(token);
     return { undone: entry.label };

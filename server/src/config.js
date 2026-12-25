@@ -43,6 +43,10 @@ export const config = {
     baseUrl: fromEnv('OFF_BASE_URL', 'https://world.openfoodfacts.org'),
     timeoutMs: Number(fromEnv('OFF_TIMEOUT_MS', '6000')),
   },
+  /** Nur mit eigenem Schlüssel und auf ausdrücklichen Wunsch benutzt. */
+  gemini: {
+    baseUrl: fromEnv('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+  },
   /** Vorwarnzeit für Mindesthaltbarkeitsdaten in Tagen. */
   expiryWarnDays: Number(fromEnv('EXPIRY_WARN_DAYS', '5')),
 };

@@ -22,7 +22,7 @@ import {
 export const productsRouter = Router();
 
 /** Barcodes enthalten je nach Scanner Leerzeichen oder Bindestriche. */
-function normalizeBarcode(raw) {
+export function normalizeBarcode(raw) {
   if (raw === null || raw === undefined) return null;
   const value = String(raw).replace(/[\s-]/g, '');
   if (value === '') return null;

@@ -17,6 +17,9 @@ import { demoPlan, demoRecipe, demoRecipes, type FoodLink } from './cooking';
 // @ts-expect-error JavaScript ohne Typangaben
 import { buildPackage, HA_DEFAULTS } from '../../../server/src/lib/ha-package.js';
 
+// @ts-expect-error JavaScript ohne Typangaben
+import { assign, content, parseOrder } from '../../../server/src/lib/order-text.js';
+
 type Row = Record<string, any>;
 
 const UNITS = ['Stk', 'Pck', 'g', 'kg', 'ml', 'l', 'Dose', 'Flasche', 'Glas', 'Portion'];
@@ -38,6 +41,7 @@ const store = {
     home_assistant: JSON.stringify(HA_DEFAULTS),
     mealie_enabled: '1',
     mealie_sync: '0',
+    gemini_enabled: '1',
     dashboard_layout: JSON.stringify([
       ...DEFAULT_LAYOUT.slice(0, 1),
       { id: 'cooking', type: 'cooking', options: { limit: 3 } },
@@ -1133,12 +1137,46 @@ const routes: Array<[string, RegExp, Handler]> = [
 
     // In der Demo gibt es keinen Zugriff auf Open Food Facts – der Vorschlag
     // ist fest hinterlegt, damit der Ablauf trotzdem nachvollziehbar bleibt.
-    const samples: Record<string, Row> = {
-      '4311501044179': { name: 'Bio-Haferdrink', brand: 'dmBio', package_text: '1 l', image_url: null },
-      '4337256128773': { name: 'Passierte Tomaten', brand: 'Cucina', package_text: '500 g', image_url: null },
-    };
-    const suggestion = samples[barcode] ?? null;
+    const suggestion = SAMPLES[barcode] ?? null;
     return { source: suggestion ? 'openfoodfacts' : 'none', barcode, product: null, suggestion };
+  }],
+
+  ['POST', /^\/intake\/text$/, (_p, body) => ({ items: parseOrder(body.text).map((row: Row) => assign(row, stocked())) })],
+  ['POST', /^\/intake\/ai\/text$/, (_p, body) => ({ items: parseOrder(body.text).map((row: Row) => assign(row, stocked())) })],
+  ['POST', /^\/intake\/codes$/, (_p, body) => ({
+    items: body.codes.map(({ code, count }: Row) => {
+      const known = store.products.find((row) => row.barcode === code);
+      const sample = SAMPLES[code];
+      const base = { ...EMPTY_ITEM, name: known?.name ?? sample?.name ?? '', brand: sample?.brand ?? null, barcode: code, quantity: count };
+      return known ? { ...base, product_id: known.id, unit: known.unit } : { ...base, content_amount: sample?.amount ?? null, content_unit: sample?.content ?? null };
+    }),
+  })],
+  // Ein Beispiel dafür, was Gemini aus einem Foto macht. Die Demo schickt nichts ab.
+  ['POST', /^\/intake\/ai\/photos$/, () => ({
+    items: [
+      { ...EMPTY_ITEM, name: 'Paprika', quantity: 3, category: 'Obst & Gemüse', storage: 'fridge' },
+      { ...EMPTY_ITEM, name: 'Rinderhackfleisch', quantity: 2, unit: 'Pck', ...content(500, 'g'), category: 'Fleisch & Fisch', storage: 'fridge', best_before: isoInDays(3) },
+    ].map((row) => assign(row, stocked())),
+  })],
+  ['GET', /^\/intake\/ai$/, () => geminiConfig()],
+  ['PUT', /^\/intake\/ai$/, () => { store.settings.gemini_enabled = '1'; return geminiConfig(); }],
+  ['DELETE', /^\/intake\/ai$/, () => { store.settings.gemini_enabled = '0'; return geminiConfig(); }],
+  ['POST', /^\/intake\/store$/, (_p, body) => {
+    const fresh = new Map<string, Row>();
+    let created = 0;
+    for (const item of body.items as Row[]) {
+      const key = item.barcode ?? `${item.name.toLowerCase()}|${item.unit}`;
+      let product = item.product_id ? productOf(item.product_id) : fresh.get(key);
+      if (!product) {
+        const { id } = dispatch('POST', '/products', { ...item, default_location_id: item.location_id }, new URLSearchParams()) as Row;
+        product = productOf(id) as Row;
+        fresh.set(key, product);
+        created += 1;
+      }
+      bookPurchase(product, item);
+      store.shopping = store.shopping.filter((row) => row.product_id !== product.id || (row.source === 'auto' && !row.done));
+    }
+    return { stored: body.items.length, created };
   }],
 
   ['GET', /^\/settings$/, () => ({ ...store.settings })],
@@ -1170,20 +1208,35 @@ const routes: Array<[string, RegExp, Handler]> = [
 
 const stocked = () => store.products.filter((row) => !row.archived).map(decorate);
 
+const SAMPLES: Record<string, Row> = {
+  '4311501044179': { name: 'Bio-Haferdrink', brand: 'dmBio', package_text: '1 l', image_url: null, amount: 1000, content: 'ml' },
+  '4337256128773': { name: 'Passierte Tomaten', brand: 'Cucina', package_text: '500 g', image_url: null, amount: 500, content: 'g' },
+};
+
+const EMPTY_ITEM: Row = {
+  name: '', brand: null, barcode: null, product_id: null, sure: true, quantity: 1, unit: 'Stk',
+  content_amount: null, content_unit: null, best_before: null, price: null, category: null, storage: null,
+};
+
+const geminiConfig = () => {
+  const enabled = store.settings.gemini_enabled === '1';
+  return { enabled, has_key: enabled, model: 'gemini-3.5-flash' };
+};
+
 const mealieConfig = () => {
   const enabled = store.settings.mealie_enabled === '1';
   return { enabled, has_token: enabled, url: enabled ? 'http://mealie.local:9925' : '', list: 'Wocheneinkauf', sync: false };
 };
 
 /** Was eine Buchung ist und sich deshalb zurücknehmen lässt. */
-const BOOKING = /^\/(stock\/|shopping\/\d+(\/purchase)?$|mealie\/recipes\/[^/]+\/cooked$)/;
+const BOOKING = /^\/(intake\/store$|stock\/|shopping\/\d+(\/purchase)?$|mealie\/recipes\/[^/]+\/cooked$)/;
 
 function dispatchUndoable(method: string, path: string, body: Row, query: URLSearchParams) {
   const books = BOOKING.test(path) && (method === 'POST' || method === 'DELETE' || (method === 'PATCH' && path.startsWith('/stock')));
   if (!books) return dispatch(method, path, body, query);
 
-  const { stock, movements, shopping } = store;
-  const before = JSON.stringify({ stock, movements, shopping });
+  const { products, stock, movements, shopping } = store;
+  const before = JSON.stringify({ products, stock, movements, shopping });
   const result = dispatch(method, path, body, query);
   const token = `t${Date.now()}${undoLog.size}`;
   undoLog.set(token, before);

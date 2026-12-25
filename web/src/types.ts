@@ -204,6 +204,7 @@ export interface Settings {
   features?: string;
   home_assistant?: string;
   mealie_enabled?: string;
+  gemini_enabled?: string;
   mealie_sync?: string;
   /** Zusammenstellung der Übersicht als JSON, siehe lib/dashboard.ts. */
   dashboard_layout?: string;
@@ -258,6 +259,39 @@ export interface MinStockHint {
   category_name: string | null;
   weekly: number;
   suggested: number;
+}
+
+/* Mehrere auf einmal -------------------------------------------------------- */
+
+/** Vorschlag aus Foto oder Bestelltext, bevor ihn jemand geprüft hat. */
+export interface IntakeItem {
+  name: string;
+  brand: string | null;
+  barcode: string | null;
+  product_id: number | null;
+  /** Ähnlicher eigener Artikel, bei dem lieber nachgefragt wird. */
+  maybe_id?: number | null;
+  maybe_quantity?: number;
+  sure: boolean;
+  quantity: number;
+  unit: string;
+  content_amount: number | null;
+  content_unit: 'g' | 'ml' | 'Stk' | null;
+  best_before: string | null;
+  price: number | null;
+  category: string | null;
+  storage: 'fridge' | 'freezer' | 'pantry' | null;
+}
+
+export type IntakeBooking = Omit<IntakeItem, 'sure' | 'maybe_id' | 'maybe_quantity' | 'category' | 'storage'> & {
+  category_id: number | null;
+  location_id: number | null;
+};
+
+export interface GeminiConfig {
+  enabled: boolean;
+  has_key: boolean;
+  model: string;
 }
 
 /* Mealie -------------------------------------------------------------------- */

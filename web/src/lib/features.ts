@@ -7,6 +7,7 @@ import { useSettings } from '../api/hooks';
  */
 export const FEATURES = {
   put_away: { label: 'Einräumen', hint: 'Nach dem Einkauf einen Artikel nach dem anderen scannen.', preset: true },
+  bulk: { label: 'Mehrere auf einmal', hint: 'Aus Fotos mit Barcodes oder einer Bestellbestätigung.', preset: true },
   scan_date: { label: 'MHD mit der Kamera lesen', hint: 'Kamera-Knopf neben jedem Datumsfeld.', preset: true },
   opened: { label: 'Haltbarkeit nach dem Öffnen', hint: 'Geöffnete Packungen laufen früher ab.', preset: true },
   min_stock: { label: 'Mindestbestand vorschlagen', hint: 'Aus deinem Verbrauch, unter Auswertung.', preset: true },
@@ -31,5 +32,5 @@ export function readFeatures(raw: string | undefined): Record<FeatureKey, boolea
 
 export function useFeatures() {
   const { data } = useSettings();
-  return { ...readFeatures(data?.features), mealie: data?.mealie_enabled === '1', mealie_sync: data?.mealie_sync === '1' };
+  return { ...readFeatures(data?.features), mealie: data?.mealie_enabled === '1', mealie_sync: data?.mealie_sync === '1', gemini: data?.gemini_enabled === '1' };
 }
