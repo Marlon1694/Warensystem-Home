@@ -20,7 +20,6 @@ applyStoredTheme();
 // Scannen gebraucht – deshalb erst dann laden.
 const ScanPage = lazy(() => import('./pages/ScanPage').then((m) => ({ default: m.ScanPage })));
 
-const PutAwayPage = lazy(() => import('./pages/PutAwayPage').then((m) => ({ default: m.PutAwayPage })));
 const BulkIntakePage = lazy(() => import('./pages/BulkIntakePage').then((m) => ({ default: m.BulkIntakePage })));
 const LabelsPage = lazy(() => import('./pages/LabelsPage').then((m) => ({ default: m.LabelsPage })));
 
@@ -50,7 +49,7 @@ export function App() {
         <Route path="/einstellungen/home-assistant" element={<HomeAssistantPage />} />
         <Route path="/einstellungen/gemini" element={<GeminiSettingsPage />} />
         <Route path="/einraeumen/mehrere" element={<BulkIntakePage />} />
-        <Route path="/einraeumen" element={<PutAwayPage />} />
+        <Route path="/einraeumen" element={<Navigate to="/scannen" replace />} />
         <Route path="/etiketten" element={<LabelsPage />} />
         <Route path="/kochen" element={<CookingPage />} />
         <Route path="/kochen/:slug" element={<RecipePage />} />

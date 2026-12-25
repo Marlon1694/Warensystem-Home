@@ -1091,6 +1091,7 @@ const routes: Array<[string, RegExp, Handler]> = [
       quantity: body.quantity ?? item.quantity,
       location_id: body.location_id ?? null,
       best_before: body.best_before ?? null,
+      best_before_estimated: body.best_before_estimated ?? false,
       price: body.price ?? null,
     });
 

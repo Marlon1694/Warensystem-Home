@@ -221,14 +221,12 @@ export function ShoppingPage() {
             </ul>
 
             <div className="stack stack--tight" style={{ marginTop: 'var(--space-3)' }}>
-              {features.put_away ? (
-                <Link to="/einraeumen" className="btn btn--primary btn--block">
-                  <IconPutAway size={19} /> Einräumen mit Datum
-                </Link>
-              ) : null}
+              <Link to="/scannen" className="btn btn--primary btn--block">
+                <IconPutAway size={19} /> Einlagern mit Datum
+              </Link>
               <button
                 type="button"
-                className={features.put_away ? 'btn btn--block' : 'btn btn--primary btn--block'}
+                className="btn btn--block"
                 onClick={() => setStoreOpen(true)}
               >
                 <IconCheck size={18} /> Alles auf einmal einlagern

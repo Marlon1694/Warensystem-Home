@@ -27,10 +27,6 @@ export default defineConfig({
         find: /^(\.\.?\/)+(lib\/)?photo-codes$/,
         replacement: fileURLToPath(new URL('./src/demo/photo-codes.ts', import.meta.url)),
       },
-      {
-        find: /^\.\/pages\/ScanPage$/,
-        replacement: fileURLToPath(new URL('./src/demo/ScanPage.tsx', import.meta.url)),
-      },
     ],
   },
   build: {

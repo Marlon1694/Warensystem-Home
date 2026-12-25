@@ -233,6 +233,13 @@ describe('Einkaufsliste', () => {
     assert.equal(purchased.status, 200);
     assert.equal(purchased.body.item.done, true);
   });
+
+  it('merkt sich auch beim Einkauf, dass ein Datum nur geschätzt ist', async () => {
+    const { id } = (await api('POST', '/api/products', { name: 'Schätzkäse', unit: 'Stk' })).body;
+    const item = (await api('POST', '/api/shopping', { product_id: id, name: 'Schätzkäse', quantity: 1 })).body;
+    const { body } = await api('POST', `/api/shopping/${item.id}/purchase`, { location_id: 1, best_before: '2030-01-01', best_before_estimated: true });
+    assert.equal(body.product.next_estimated, 1);
+  });
 });
 
 describe('Haltbarkeit und Auswertung', () => {

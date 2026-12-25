@@ -9,11 +9,12 @@ interface ToastMessage {
   text: string;
   tone: 'default' | 'critical';
   undo?: Undo | undefined;
+  onUndone?: (() => void) | undefined;
 }
 
 interface ToastApi {
   /** Mit undo bekommt die Meldung einen Knopf zum Zurücknehmen. */
-  notify: (text: string, undo?: Undo) => void;
+  notify: (text: string, undo?: Undo, onUndone?: () => void) => void;
   warn: (text: string) => void;
 }
 
@@ -25,13 +26,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const client = useQueryClient();
 
-  const push = useCallback((text: string, tone: ToastMessage['tone'], undo?: Undo) => {
-    setMessage({ id: Date.now(), text, tone, undo });
+  const push = useCallback((text: string, tone: ToastMessage['tone'], undo?: Undo, onUndone?: () => void) => {
+    setMessage({ id: Date.now(), text, tone, undo, onUndone });
   }, []);
 
-  const takeBack = useCallback(async (undo: Undo) => {
+  const takeBack = useCallback(async (undo: Undo, onUndone?: () => void) => {
     try {
       await server.post(`/undo/${undo.token}`);
+      onUndone?.();
       push('Zurückgenommen', 'default');
     } catch (error) {
       push(error instanceof Error ? error.message : 'Zurücknehmen fehlgeschlagen', 'critical');
@@ -40,7 +42,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [client, push]);
 
   const api = useMemo<ToastApi>(() => ({
-    notify: (text, undo) => push(text, 'default', undo),
+    notify: (text, undo, onUndone) => push(text, 'default', undo, onUndone),
     warn: (text) => push(text, 'critical'),
   }), [push]);
 
@@ -62,7 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           >
             <span>{message.text}</span>
             {message.undo ? (
-              <button type="button" className="toast__undo" onClick={() => void takeBack(message.undo as Undo)}>
+              <button type="button" className="toast__undo" onClick={() => void takeBack(message.undo as Undo, message.onUndone)}>
                 <IconUndo size={17} /> Rückgängig
               </button>
             ) : null}

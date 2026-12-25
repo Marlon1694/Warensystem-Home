@@ -1168,3 +1168,11 @@ body:has(.sheet) .toast { top: calc(var(--safe-top) + var(--space-3)); bottom: a
 .file-button input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 1rem; cursor: pointer; }
 .file-button--off { opacity: 0.5; }
 .file-button:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* Rein, Raus oder Nachsehen */
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: var(--surface-sunken); }
+.modes button { min-height: 48px; border: 0; border-radius: 12px; background: none; color: var(--ink-secondary); font-weight: 650; }
+.modes button[aria-pressed='true'] { background: var(--brand-fill); color: var(--on-brand); box-shadow: var(--shadow-low); }
+
+.choice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: inherit; text-align: left; }
+.choice[aria-pressed='true'] { border-color: var(--brand-fill); background: var(--brand-tint); }

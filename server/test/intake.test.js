@@ -319,7 +319,7 @@ describe('Nur Lagerware', () => {
   it('speichert jeden Schalter der Oberfläche', async () => {
     const source = readFileSync(new URL('../../web/src/lib/features.ts', import.meta.url), 'utf8');
     const keys = [...source.matchAll(/^  (\w+): \{ label/gm)].map((match) => match[1]);
-    assert.ok(keys.length >= 9);
+    assert.ok(keys.length >= 8);
     const wanted = Object.fromEntries(keys.map((key) => [key, false]));
     await api('PUT', '/settings', { features: wanted });
     assert.deepEqual(JSON.parse((await api('GET', '/settings')).body.features), wanted);

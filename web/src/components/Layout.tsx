@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Logo } from './Art';
-import { IconCart, IconChart, IconHome, IconPot, IconPutAway, IconScan, IconSettings, IconStock } from './Icons';
+import { IconCart, IconChart, IconHome, IconPot, IconScan, IconSettings, IconStock } from './Icons';
 import { useOverview } from '../api/hooks';
 import { useFeatures } from '../lib/features';
 
@@ -70,12 +70,6 @@ export function Layout({ title, subtitle, actions, leading, home = false, childr
           </NavLink>
         ))}
 
-        {features.put_away ? (
-          <NavLink to="/einraeumen" className="nav__item nav__extra">
-            <span className="nav__icon-wrap"><IconPutAway size={23} /></span>
-            Einräumen
-          </NavLink>
-        ) : null}
         {features.mealie ? (
           <NavLink to="/kochen" className="nav__item nav__extra">
             <span className="nav__icon-wrap"><IconPot size={23} /></span>

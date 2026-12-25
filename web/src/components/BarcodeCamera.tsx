@@ -4,7 +4,7 @@ import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 import { IconAlert } from './Icons';
 
 /** Handelsübliche Strichcodes und die eigenen QR-Etiketten. */
-export const SCAN_FORMATS = [
+const SCAN_FORMATS = [
   BarcodeFormat.EAN_13,
   BarcodeFormat.EAN_8,
   BarcodeFormat.UPC_A,
@@ -17,7 +17,7 @@ export const SCAN_FORMATS = [
 /** Kamera, die läuft, solange sie angezeigt wird, und einen Code meldet. */
 export function BarcodeCamera({ onCode, skip = null }: {
   onCode: (code: string) => void;
-  /** Eben Eingeräumtes liegt oft noch vor der Kamera – kurz übergehen. */
+  /** Eben Gebuchtes liegt oft noch vor der Kamera – kurz übergehen. */
   skip?: string | null;
 }) {
   const video = useRef<HTMLVideoElement>(null);

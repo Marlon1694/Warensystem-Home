@@ -223,6 +223,7 @@ export interface PurchaseInput {
   quantity: number;
   location_id?: number | null;
   best_before?: string | null;
+  best_before_estimated?: boolean;
   price?: number | null;
   note?: string | null;
   opened?: boolean;

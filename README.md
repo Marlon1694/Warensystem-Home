@@ -50,14 +50,17 @@ Zählliste.
 Tagen abläuft. Verbrauch wird automatisch nach FEFO gebucht: zuerst geht weg,
 was zuerst schlecht wird, angebrochene Packungen zuerst.
 
-**Barcode scannen.** Produkte über die Handykamera erfassen. Unbekannte Barcodes
-schlägt der Server bei Open Food Facts nach und schlägt Name und Marke vor.
-(Siehe [Barcode-Scanner auf dem iPhone](#barcode-scanner-auf-dem-iphone).)
+**Scannen.** Ein Einstieg für alles mit Barcode, oben umschaltbar:
 
-**Einräumen.** Nach dem Einkauf einen Artikel nach dem anderen scannen: Barcode,
-Datum, Lagerort, weiter. Unbekanntes wird dabei gleich angelegt.
+- **Rein:** Eine Packung nach der anderen einlagern. Unbekannte Barcodes schlägt der
+  Server bei Open Food Facts nach und legt den Artikel gleich mit an.
+- **Raus:** Was zuerst abläuft, ist vorgewählt. Dann „Verbraucht“ oder „Entsorgt“.
+  Ohne Barcode geht es über „Aus dem Bestand“.
+- **Nachsehen:** Wie viel da ist, wo es liegt und wie lange es hält.
 
-**Mehrere auf einmal.** Unter „Scannen“ oder „Einräumen“ für den ganzen Einkauf:
+Siehe [Barcode-Scanner auf dem iPhone](#barcode-scanner-auf-dem-iphone).
+
+**Mehrere auf einmal.** Unter „Scannen → Rein“ für den ganzen Einkauf:
 
 - **Fotos:** Kassenbon oder Packungen, ein Knopf für beides. Die App erkennt bei
   jedem Foto selbst, was es ist. Gelesen wird auf dem Gerät.
@@ -76,7 +79,7 @@ Danach kommt eine Liste zum Prüfen. Gebucht wird erst auf Knopfdruck, und alles
 lässt sich mit einem Tippen zurücknehmen. Was es noch nicht gibt, wird angelegt.
 Mit [Gemini](#gemini) werden auch Lebensmittel ohne Barcode erkannt.
 
-**Haltbarkeit schätzen.** Wo beim gesammelten Einlagern kein Datum bekannt ist,
+**Haltbarkeit schätzen.** Wo beim Einlagern kein Datum bekannt ist,
 schätzt die App es aus Artikel, Lagerort und Kaufdatum. Grundlage ist eine
 vorsichtige Tabelle, auf Wunsch zusätzlich Gemini; es gilt der kürzere Wert. Solche
 Angaben tragen überall den Zusatz „geschätzt“ und ersetzen den Blick auf die
@@ -102,9 +105,9 @@ sinnvoll vorrätig ist. Grundlage sind mindestens drei Wochen Buchungen.
 
 **Mealie und Home Assistant.** Siehe [Erweiterungen](#erweiterungen).
 
-| Kochen | Wochenplan | Einräumen | Erweiterungen | Mehrere auf einmal |
+| Kochen | Wochenplan | Scannen | Erweiterungen | Mehrere auf einmal |
 |---|---|---|---|---|
-| ![Kochen](docs/screenshots/kochen.png) | ![Wochenplan](docs/screenshots/wochenplan.png) | ![Einräumen](docs/screenshots/einraeumen.png) | ![Erweiterungen](docs/screenshots/erweiterungen.png) | ![Mehrere auf einmal](docs/screenshots/mehrere.png) |
+| ![Kochen](docs/screenshots/kochen.png) | ![Wochenplan](docs/screenshots/wochenplan.png) | ![Scannen](docs/screenshots/scannen.png) | ![Erweiterungen](docs/screenshots/erweiterungen.png) | ![Mehrere auf einmal](docs/screenshots/mehrere.png) |
 
 **Einkaufsliste.** Wer einem Artikel einen Mindestbestand gibt, findet ihn
 automatisch auf der Liste, sobald der Vorrat darunter fällt. Nach dem Einkauf

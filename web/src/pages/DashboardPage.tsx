@@ -13,7 +13,7 @@ import {
   IconPlus,
   IconRefresh,
   IconSettings,
-  IconTrash, IconPot, IconPutAway } from '../components/Icons';
+  IconTrash, IconPot } from '../components/Icons';
 import { useFeatures } from '../lib/features';
 import { useToast } from '../components/Toast';
 import { useLocations, useOverview, useSaveSettings, useSettings } from '../api/hooks';
@@ -145,10 +145,9 @@ export function DashboardPage() {
           </section>
         )}
 
-        {!editing && (features.put_away || features.mealie) ? (
+        {!editing && features.mealie ? (
           <nav className="quick narrow-only" aria-label="Schnellzugriff">
-            {features.put_away ? <Link to="/einraeumen"><IconPutAway /> Einräumen</Link> : null}
-            {features.mealie ? <Link to="/kochen"><IconPot /> Kochen</Link> : null}
+            <Link to="/kochen"><IconPot /> Kochen</Link>
           </nav>
         ) : null}
 

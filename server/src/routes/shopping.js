@@ -126,6 +126,7 @@ shoppingRouter.post('/:id/purchase', (req, res) => {
       locationId: optionalInteger(req.body, 'location_id', { min: 1 }),
       quantity: optionalNumber(req.body, 'quantity', { min: 0.001 }) ?? item.quantity,
       bestBefore: optionalDate(req.body, 'best_before'),
+      estimated: optionalBoolean(req.body, 'best_before_estimated') === 1,
       price: optionalNumber(req.body, 'price', { min: 0 }),
       note: optionalText(req.body, 'note'),
       opened: false,
