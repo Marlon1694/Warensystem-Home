@@ -106,11 +106,12 @@ const SCHEMA = {
 };
 
 const TASKS = {
-  photos: 'Auf den Fotos ist ein Einkauf. Liste jedes Lebensmittel und jede Haushaltsware genau einmal auf, auch wenn sie auf mehreren Fotos zu sehen ist. count ist die Zahl der Packungen, bei losem Obst und Gemüse die Stückzahl.',
-  text: 'Der Text stammt aus einer Bestellbestätigung. Liste die bestellten Waren auf, ohne Versand, Rabatte und Summen. count ist die Zahl der Packungen, price der Gesamtpreis der Zeile in Euro.',
-  receipt: 'Die Fotos zeigen einen Kassenbon, ein langer Bon kann sich über mehrere Fotos ziehen und überlappen. Liste jede gekaufte Ware auf, ohne Pfand, Tüten, Rabatte, Summen und Zahlung. '
+  photos: 'Die Fotos zeigen einen Einkauf: entweder die Waren selbst oder den Kassenbon. Ist dieselbe Ware beides Mal zu sehen, zählt sie einmal.\n'
+    + 'Für Fotos von Waren: Liste jedes Lebensmittel und jede Haushaltsware genau einmal auf, auch wenn sie auf mehreren Fotos zu sehen ist. count ist die Zahl der Packungen, bei losem Obst und Gemüse die Stückzahl.\n'
+    + 'Für einen Kassenbon, der sich auch über mehrere Fotos ziehen und überlappen kann: Liste jede gekaufte Ware auf, ohne Pfand, Tüten, Rabatte, Summen und Zahlung. '
     + 'Schreibe Abkürzungen aus: aus "HAE.BRUST" wird "Hähnchenbrust". source ist der Wortlaut auf dem Bon. count ist die Stückzahl, price der Gesamtpreis der Zeile. '
     + 'Bei Ware nach Gewicht ist count 1 und package_amount das gewogene Gewicht. purchase_date (JJJJ-MM-TT) ist das Datum des Bons.',
+  text: 'Der Text stammt aus einer Bestellbestätigung. Liste die bestellten Waren auf, ohne Versand, Rabatte und Summen. count ist die Zahl der Packungen, price der Gesamtpreis der Zeile in Euro.',
   days: 'Der Text ist eine Liste von Lebensmitteln, eines je Zeile. Gib für jede Zeile einen Eintrag mit dem Wortlaut als source zurück.',
 };
 

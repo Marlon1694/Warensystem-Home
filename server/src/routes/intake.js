@@ -102,12 +102,6 @@ function readImages(req) {
   return images;
 }
 
-intakeRouter.post('/ai/receipt', async (req, res) => {
-  const found = await recognize('receipt', { images: readImages(req), categories: categoryNames() });
-  const date = String(found.purchase_date ?? '').split('-').reverse().join('.');
-  res.json({ ...withProducts(found.items.slice(0, MAX_ITEMS).flatMap((row) => fromAi(row))), bought: receiptDate(date) });
-});
-
 /** Haltbarkeit für Artikel, die die eingebaute Tabelle nicht kennt. */
 intakeRouter.post('/ai/days', async (req, res) => {
   const names = (Array.isArray(req.body?.names) ? req.body.names : []).slice(0, MAX_ITEMS).map((name) => String(name).slice(0, 160).replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -121,7 +115,8 @@ intakeRouter.post('/ai/photos', async (req, res) => {
   const known = Array.isArray(req.body.known) ? req.body.known.slice(0, MAX_ITEMS).map((name) => String(name).slice(0, 160)) : [];
   const unnamed = Array.isArray(req.body.unnamed) ? req.body.unnamed.slice(0, MAX_ITEMS).map(normalizeBarcode).filter(Boolean) : [];
   const found = await recognize('photos', { images, known, unnamed, categories: categoryNames() });
-  res.json(withProducts(found.items.slice(0, MAX_ITEMS).flatMap((row) => fromAi(row, unnamed))));
+  const date = String(found.purchase_date ?? '').split('-').reverse().join('.');
+  res.json({ ...withProducts(found.items.slice(0, MAX_ITEMS).flatMap((row) => fromAi(row, unnamed))), bought: receiptDate(date) });
 });
 
 intakeRouter.post('/ai/text', async (req, res) => {

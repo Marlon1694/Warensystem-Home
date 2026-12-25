@@ -11,4 +11,4 @@ VOLLMILCHSCHOKOLADE     1,19 B
 PFAND 0,25 EURO         0,25 A
 SUMME            EUR   15,87`;
 
-export const readReceipt = async (_files: File[]) => DEMO_RECEIPT;
+export const readPages = async (files: File[]) => files.map((_, index) => (index === 0 ? DEMO_RECEIPT : ''));

@@ -42,14 +42,14 @@ function flatten(canvas: HTMLCanvasElement) {
   context.putImageData(image, 0, 0);
 }
 
-/** Text eines Kassenbons. Die Erkennung läuft auf dem Gerät. */
-export async function readReceipt(files: File[]): Promise<string> {
+/** Text je Foto. Die Erkennung läuft auf dem Gerät. */
+export async function readPages(files: File[]): Promise<string[]> {
   const { createWorker, PSM } = await import('tesseract.js');
   const base = new URL(`${import.meta.env.BASE_URL}ocr`, window.location.href).href;
   const worker = await createWorker('deu', 1, { workerPath: `${base}/worker.min.js`, corePath: base, langPath: base, workerBlobURL: false });
   try {
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK, preserve_interword_spaces: '1' });
-    const pages = [];
+    const pages: string[] = [];
     for (const file of files) {
       const canvas = await draw(file, 2600);
       flatten(canvas);
@@ -57,7 +57,7 @@ export async function readReceipt(files: File[]): Promise<string> {
       pages.push(data.text);
       canvas.width = 0;
     }
-    return pages.join('\n');
+    return pages;
   } finally {
     await worker.terminate();
   }

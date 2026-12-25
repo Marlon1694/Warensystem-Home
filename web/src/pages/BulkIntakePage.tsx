@@ -13,8 +13,8 @@ import { api } from '../api/client';
 import { useCategories, useLocations, useMeta, useProducts, useStoreMany } from '../api/hooks';
 import { useFeatures } from '../lib/features';
 import { addDaysIso, formatMoney, formatQuantity, formatShortDate } from '../lib/format';
-import { readCodes, toUpload } from '../lib/photo-codes';
-import { readReceipt } from '../lib/receipt-ocr';
+import { toUpload } from '../lib/photo-codes';
+import { sortPhotos } from '../lib/sort-photos';
 // Dieselbe Tabelle wie im Server.
 // @ts-expect-error JavaScript ohne Typangaben
 import { estimateDate, usualCategory, usualPlace } from '../../../server/src/lib/shelf-life.js';
@@ -145,22 +145,6 @@ export function BulkIntakePage() {
     return images;
   }
 
-  function readBon(files: File[]) {
-    void run(ai ? 'Gemini liest den Bon …' : 'Der Bon wird gelesen …', async () => {
-      const found = ai
-        ? await api.post<Found>('/intake/ai/receipt', { images: await uploads(files) })
-        : await api.post<Found>('/intake/receipt', { text: await readReceipt(files) });
-      add(found);
-      const { check } = found;
-      setCheck(check && found.items.length > 0
-        ? check.total === check.read
-          ? { good: true, text: `Die Summe stimmt: ${formatMoney(check.total)}.` }
-          : { good: false, text: `Auf dem Bon stehen ${formatMoney(check.total)}, gelesen wurden ${formatMoney(check.read)}. Bitte vergleichen, ob etwas fehlt oder falsch ist.` }
-        : null);
-      return found.items.length;
-    }, ai ? 'Auf dem Bon war nichts zu erkennen.' : `Auf dem Bon war nichts zu erkennen. Glatt hinlegen, gerade von oben und ohne Schatten hilft${features.gemini ? ', oder Gemini einschalten' : ''}.`);
-  }
-
   function guessDays(names: string[]) {
     void run('Gemini schätzt die Haltbarkeit …', async () => {
       const { days } = await api.post<{ days: Record<string, ShelfDays> }>('/intake/ai/days', { names });
@@ -169,12 +153,26 @@ export function BulkIntakePage() {
     }, 'Dafür hatte Gemini keine Schätzung.');
   }
 
+  function judge({ check, items }: Found) {
+    if (!check || items.length === 0) return;
+    setCheck(check.total === check.read
+      ? { good: true, text: `Die Summe stimmt: ${formatMoney(check.total)}.` }
+      : { good: false, text: `Auf dem Bon stehen ${formatMoney(check.total)}, gelesen wurden ${formatMoney(check.read)}. Bitte vergleichen, ob etwas fehlt oder falsch ist.` });
+  }
+
+  /** Bon oder Packungen? Das entscheidet jedes Foto für sich. */
   function readPhotos(files: File[]) {
-    void run('Barcodes werden gelesen …', async () => {
-      const codes = await readCodes(files);
+    void run('Fotos werden gelesen …', async () => {
+      const { codes, receipt, blank } = await sortPhotos(files, ai);
       const before = latest.current.length;
       let all = latest.current;
+      let seen = codes.length;
       if (codes.length > 0) all = add(await api.post<Found>('/intake/codes', { codes }));
+      if (receipt) {
+        const found = await api.post<Found>('/intake/receipt', { text: receipt });
+        all = add(found);
+        judge(found);
+      }
       if (ai) {
         setBusy('Gemini sieht sich die Fotos an …');
         const images = await uploads(files);
@@ -182,9 +180,11 @@ export function BulkIntakePage() {
         const unnamed = all.filter((row) => !row.name.trim() && row.barcode).map((row) => row.barcode);
         all = add(await api.post<Found>('/intake/ai/photos', { images, known, unnamed }));
       }
+      seen += all.length - before;
+      if (blank > 0 && seen > 0) toast.warn(blank === 1 ? 'Auf einem Foto war nichts zu erkennen' : `Auf ${blank} Fotos war nichts zu erkennen`);
       // Alles schon erfasst ist kein Fehlschlag.
-      return codes.length + all.length - before;
-    }, ai ? 'Auf den Fotos war nichts zu erkennen.' : 'Kein Barcode erkannt. Näher heran oder heller hilft oft.');
+      return seen;
+    }, ai ? 'Auf den Fotos war nichts zu erkennen.' : `Weder Barcode noch Kassenbon erkannt. Gerade von oben, nah und ohne Schatten hilft${features.gemini ? ', oder Gemini einschalten' : ''}.`);
   }
 
   function readText() {
@@ -300,12 +300,9 @@ export function BulkIntakePage() {
           </section>
         ) : null}
 
-        <PhotoCard title="Kassenbon" button="Bon fotografieren" disabled={busy !== null} onFiles={readBon}>
-          Glatt hinlegen und gerade von oben. Langer Bon: mehrere Fotos.{ai ? ' Kartendaten unten am besten wegknicken.' : ''}
-        </PhotoCard>
-
-        <PhotoCard title="Barcodes" button="Packungen fotografieren" disabled={busy !== null} onFiles={readPhotos}>
-          Barcodes nach oben legen, mehrere Packungen je Foto sind in Ordnung.
+        <PhotoCard disabled={busy !== null} onFiles={readPhotos}>
+          Kassenbon oder Packungen mit Barcode, die App erkennt selbst, was es ist. Bitte nicht beides vom selben Einkauf, sonst zählt es doppelt.
+          {ai ? ' Kartendaten auf dem Bon am besten wegknicken.' : ''}
         </PhotoCard>
 
         <section className="card card--padded stack" aria-labelledby="order-heading">
@@ -333,17 +330,15 @@ export function BulkIntakePage() {
   );
 }
 
-function PhotoCard({ title, button, disabled, onFiles, children }: {
-  title: string;
-  button: string;
+function PhotoCard({ disabled, onFiles, children }: {
   disabled: boolean;
   onFiles: (files: File[]) => void;
   children: ReactNode;
 }) {
   const picker = useRef<HTMLInputElement>(null);
   return (
-    <section className="card card--padded stack" aria-label={title}>
-      <h2>{title}</h2>
+    <section className="card card--padded stack" aria-labelledby="photos-heading">
+      <h2 id="photos-heading">Fotos</h2>
       <p className="small secondary">{children}</p>
       <input
         ref={picker}
@@ -351,7 +346,7 @@ function PhotoCard({ title, button, disabled, onFiles, children }: {
         accept="image/*"
         multiple
         hidden
-        aria-label={`${title}: Fotos auswählen`}
+        aria-label="Fotos auswählen"
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = '';
@@ -359,7 +354,7 @@ function PhotoCard({ title, button, disabled, onFiles, children }: {
         }}
       />
       <button type="button" className="btn btn--primary btn--block" disabled={disabled} onClick={() => picker.current?.click()}>
-        <IconCamera size={18} /> {button}
+        <IconCamera size={18} /> Fotografieren oder auswählen
       </button>
     </section>
   );

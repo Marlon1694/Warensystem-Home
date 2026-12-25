@@ -59,11 +59,12 @@ Datum, Lagerort, weiter. Unbekanntes wird dabei gleich angelegt.
 
 **Mehrere auf einmal.** Unter „Einräumen“ für den ganzen Einkauf:
 
-- **Kassenbon:** Abfotografieren, die App liest Artikel, Mengen und Preise. Auch das
-  geschieht auf dem Gerät. Zur Probe vergleicht sie ihre Summe mit der auf dem Bon.
+- **Fotos:** Kassenbon oder Packungen, ein Knopf für beides. Die App erkennt bei
+  jedem Foto selbst, was es ist. Gelesen wird auf dem Gerät.
+- **Kassenbon:** Die App liest Artikel, Mengen und Preise. Zur Probe vergleicht sie ihre Summe mit der auf dem Bon.
   Wer eine Abkürzung einmal einem Artikel zuordnet, muss es nicht wieder tun.
-- **Fotos:** Mehrere Packungen je Foto sind in Ordnung, alle Barcodes werden
-  gelesen und gezählt. Das geschieht auf dem Gerät.
+- **Packungen:** Mehrere je Foto sind in Ordnung, alle Barcodes werden gelesen und
+  gezählt.
 - **Bestellung:** Den Text der Bestellbestätigung einfügen, etwa vom Fleischversand.
   Die App liest Artikel, Menge, Gewicht und Preis heraus. Ein getippter Zettel geht
   auch.
@@ -582,7 +583,7 @@ Alle Endpunkte liegen unter `/api` und sprechen JSON.
 | Auswertung | `GET /stats/overview`, `/stats/activity`, `/stats/top`, `/stats/waste`, `/stats/recent`, `/stats/min-stock` |
 | Rückgängig | `POST /undo/:token` – das Token steht in der Antwort jeder Buchung |
 | Mealie | `GET/PUT/DELETE /mealie/config`, `GET /mealie/recipes`, `GET /mealie/recipes/:slug`, `POST /mealie/recipes/:slug/cooked`, `GET /mealie/plan`, `POST /mealie/plan/shopping`, `PUT /mealie/links`, `GET /mealie/shopping` |
-| Mehrere auf einmal | `POST /intake/receipt`, `POST /intake/text`, `POST /intake/codes`, `POST /intake/store`, `GET/PUT/DELETE /intake/ai`, `POST /intake/ai/receipt`, `POST /intake/ai/days`, `POST /intake/ai/photos`, `POST /intake/ai/text` |
+| Mehrere auf einmal | `POST /intake/receipt`, `POST /intake/text`, `POST /intake/codes`, `POST /intake/store`, `GET/PUT/DELETE /intake/ai`, `POST /intake/ai/days`, `POST /intake/ai/photos`, `POST /intake/ai/text` |
 | Home Assistant | `GET /ha/state`, `GET /ha/package`, `POST /ha/leer`, `POST /ha/frage` |
 | Barcode | `GET /barcode/:code` |
 | Einstellungen | `GET/PUT /settings`, `GET /settings/meta` (inkl. `dashboard_layout`) |

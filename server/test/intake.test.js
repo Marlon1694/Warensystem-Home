@@ -271,7 +271,7 @@ describe('Gemini', () => {
   it('liest den Bon mit Abkürzungen, Datum und Haltbarkeit', async () => {
     const today = new Date().toISOString().slice(0, 10);
     reply = { purchase_date: today, items: [{ name: 'Hähnchenbrust', source: 'HAE.BRUST', count: 1, fridge_days: 3, freezer_days: 0, pantry_days: 99999 }] };
-    const { body } = await api('POST', '/intake/ai/receipt', { images: [photo] });
+    const { body } = await api('POST', '/intake/ai/photos', { images: [photo] });
     assert.equal(body.bought, today);
     assert.deepEqual([body.items[0].source, body.items[0].days], ['HAE.BRUST', { fridge: 3, freezer: null, pantry: null }]);
     reply = { items: [{ name: 'Tempeh', source: 'Tempeh', count: 1, fridge_days: 12 }, { name: 'x', source: 'fremd', count: 1 }] };
