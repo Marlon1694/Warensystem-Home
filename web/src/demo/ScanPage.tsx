@@ -4,8 +4,9 @@ import { ProductArt } from '../components/Art';
 import { Layout } from '../components/Layout';
 import { BookingSheet, type BookingMode } from '../components/BookingSheet';
 import { EmptyState, Field } from '../components/ui';
-import { IconAlert, IconCamera, IconCheck, IconPlus, IconTrash } from '../components/Icons';
+import { IconAlert, IconCamera, IconCheck, IconPlus, IconStock, IconTrash } from '../components/Icons';
 import { useBarcodeLookup } from '../api/hooks';
+import { useFeatures } from '../lib/features';
 import { formatQuantity } from '../lib/format';
 import type { BarcodeLookup } from '../types';
 
@@ -26,6 +27,7 @@ export function ScanPage() {
   const [manualCode, setManualCode] = useState('');
   const [result, setResult] = useState<BarcodeLookup | null>(null);
   const [booking, setBooking] = useState<BookingMode | null>(null);
+  const features = useFeatures();
   const lookup = useBarcodeLookup();
 
   async function resolve(code: string) {
@@ -68,6 +70,12 @@ export function ScanPage() {
             </button>
           ))}
         </div>
+
+        {features.bulk ? (
+          <Link to="/einraeumen/mehrere" className="btn btn--block">
+            <IconStock size={18} /> Kassenbon, Fotos oder Bestellung
+          </Link>
+        ) : null}
 
         <form
           className="stack stack--tight"

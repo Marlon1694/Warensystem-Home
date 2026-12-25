@@ -8,8 +8,9 @@ import { SCAN_FORMATS } from '../components/BarcodeCamera';
 import { Layout } from '../components/Layout';
 import { BookingSheet, type BookingMode } from '../components/BookingSheet';
 import { EmptyState, Field } from '../components/ui';
-import { IconAlert, IconCamera, IconCheck, IconPlus, IconScan, IconTrash } from '../components/Icons';
+import { IconAlert, IconCamera, IconCheck, IconPlus, IconScan, IconStock, IconTrash } from '../components/Icons';
 import { useBarcodeLookup } from '../api/hooks';
+import { useFeatures } from '../lib/features';
 import { formatQuantity } from '../lib/format';
 import { productFromLabel } from '../lib/scan-code';
 import type { BarcodeLookup } from '../types';
@@ -24,6 +25,7 @@ export function ScanPage() {
   const [result, setResult] = useState<BarcodeLookup | null>(null);
   const [booking, setBooking] = useState<BookingMode | null>(null);
 
+  const features = useFeatures();
   const lookup = useBarcodeLookup();
   const navigate = useNavigate();
 
@@ -153,6 +155,12 @@ export function ScanPage() {
             <IconScan size={18} /> Kamera starten
           </button>
         )}
+
+        {features.bulk ? (
+          <Link to="/einraeumen/mehrere" className="btn btn--block">
+            <IconStock size={18} /> Kassenbon, Fotos oder Bestellung
+          </Link>
+        ) : null}
 
         {/* Hinweis, wenn der sichere Kontext fehlt ------------------------ */}
         {cameraError === 'unsecure' ? (

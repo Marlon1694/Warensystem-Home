@@ -6,14 +6,35 @@ prepareZXingModule({ overrides: { locateFile: (path: string, prefix: string) => 
 
 export interface SeenCode { code: string; count: number }
 
+type Picture = { source: CanvasImageSource; width: number; height: number; close: () => void };
+
+/** Manche Bilder (etwa HEIC vom iPhone) öffnet der Browser nur als normales Bild. */
+async function open(file: File): Promise<Picture> {
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+  } catch {
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return { source: image, width: image.naturalWidth, height: image.naturalHeight, close: () => URL.revokeObjectURL(url) };
+    } catch {
+      URL.revokeObjectURL(url);
+      throw new Error(`Das Bild „${file.name}“ lässt sich nicht öffnen. Ein Bildschirmfoto davon oder ein neues Foto geht meistens.`);
+    }
+  }
+}
+
 /** Verkleinert ein Foto und dreht es so, wie es aufgenommen wurde. */
 export async function draw(file: File, longest: number): Promise<HTMLCanvasElement> {
-  const image = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const image = await open(file);
   const scale = Math.min(1, longest / Math.max(image.width, image.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(image.width * scale);
   canvas.height = Math.round(image.height * scale);
-  (canvas.getContext('2d') as CanvasRenderingContext2D).drawImage(image, 0, 0, canvas.width, canvas.height);
+  (canvas.getContext('2d') as CanvasRenderingContext2D).drawImage(image.source, 0, 0, canvas.width, canvas.height);
   image.close();
   return canvas;
 }
@@ -58,7 +79,8 @@ export async function readCodes(files: File[]): Promise<SeenCode[]> {
   const total = new Map<string, number>();
 
   for (const file of files) {
-    const photo = await draw(file, 3200);
+    // Gedreht und quadratisch bleibt das unter der Flächengrenze von iOS.
+    const photo = await draw(file, 2800);
     const seen: Spot[] = [];
     for (const degrees of ANGLES) {
       for (const spot of await spotsIn(photo, degrees)) {

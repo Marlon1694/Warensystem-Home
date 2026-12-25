@@ -57,7 +57,7 @@ schlägt der Server bei Open Food Facts nach und schlägt Name und Marke vor.
 **Einräumen.** Nach dem Einkauf einen Artikel nach dem anderen scannen: Barcode,
 Datum, Lagerort, weiter. Unbekanntes wird dabei gleich angelegt.
 
-**Mehrere auf einmal.** Unter „Einräumen“ für den ganzen Einkauf:
+**Mehrere auf einmal.** Unter „Scannen“ oder „Einräumen“ für den ganzen Einkauf:
 
 - **Fotos:** Kassenbon oder Packungen, ein Knopf für beides. Die App erkennt bei
   jedem Foto selbst, was es ist. Gelesen wird auf dem Gerät.

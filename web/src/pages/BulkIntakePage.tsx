@@ -365,27 +365,28 @@ function PhotoCard({ disabled, onFiles, children }: {
   onFiles: (files: File[]) => void;
   children: ReactNode;
 }) {
-  const picker = useRef<HTMLInputElement>(null);
   return (
     <section className="card card--padded stack" aria-labelledby="photos-heading">
       <h2 id="photos-heading">Fotos</h2>
       <p className="small secondary">{children}</p>
-      <input
-        ref={picker}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        aria-label="Fotos auswählen"
-        onChange={(event) => {
-          const files = [...(event.target.files ?? [])];
-          event.target.value = '';
-          if (files.length > 0) onFiles(files);
-        }}
-      />
-      <button type="button" className="btn btn--primary btn--block" disabled={disabled} onClick={() => picker.current?.click()}>
+      {/* Das Feld liegt unsichtbar über dem Knopf: So öffnet der Fingertipp die
+          Auswahl selbst, ohne Umweg über ein Skript. */}
+      <div className={`btn btn--primary btn--block file-button${disabled ? ' file-button--off' : ''}`}>
         <IconCamera size={18} /> Fotografieren oder auswählen
-      </button>
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          disabled={disabled}
+          aria-label="Fotografieren oder auswählen"
+          // Erst vor der nächsten Auswahl leeren, solange wird noch gelesen.
+          onClick={(event) => { event.currentTarget.value = ''; }}
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            if (files.length > 0) onFiles(files);
+          }}
+        />
+      </div>
     </section>
   );
 }
