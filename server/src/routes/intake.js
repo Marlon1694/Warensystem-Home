@@ -19,7 +19,13 @@ const MAX_PHOTOS = 8;
 const withProducts = (items) => {
   const products = listProductsWithStock();
   const known = new Map(db().prepare('SELECT name, product_id FROM known_names').all().map((row) => [row.name, row.product_id]));
-  return { items: items.map((item) => assign(item, products, known)) };
+  const skipped = new Set(db().prepare('SELECT name FROM skipped_names').all().map((row) => row.name));
+  return {
+    items: items.map((raw) => {
+      const item = assign(raw, products, known);
+      return skipped.has(sourceKey(item.source)) ? { ...item, skip: true } : item;
+    }),
+  };
 };
 
 function readOrder(body) {
@@ -132,8 +138,19 @@ const categoryNames = () => db().prepare('SELECT name FROM categories ORDER BY i
 
 intakeRouter.post('/store', (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
-  if (items.length === 0) throw HttpError.badRequest('Nichts zum Einlagern ausgewählt');
+  const skipped = (Array.isArray(req.body?.skipped) ? req.body.skipped : []).slice(0, MAX_ITEMS).map(sourceKey).filter(Boolean);
+  if (items.length === 0 && skipped.length === 0) throw HttpError.badRequest('Nichts zum Einlagern ausgewählt');
   if (items.length > MAX_ITEMS) throw HttpError.badRequest(`Höchstens ${MAX_ITEMS} Artikel auf einmal`);
+
+  const remember = (handle) => {
+    const insert = handle.prepare('INSERT OR IGNORE INTO skipped_names (name) VALUES (?)');
+    for (const name of skipped) insert.run(name);
+  };
+  if (items.length === 0) {
+    remember(db());
+    res.status(201).json({ stored: 0, created: 0 });
+    return;
+  }
 
   const known = items.map((item) => optionalInteger(item, 'product_id', { min: 1 })).filter((id) => id !== null);
   const label = items.length === 1 ? '1 Artikel eingelagert' : `${items.length} Artikel eingelagert`;
@@ -149,6 +166,7 @@ intakeRouter.post('/store', (req, res) => {
         throw error;
       }
     });
+    remember(handle);
     return { stored: items.length, created: created.length };
   });
   res.status(201).json(result);
@@ -199,6 +217,8 @@ function storeOne(handle, item, fresh, created) {
     opened: false,
   });
   const source = sourceKey(item.source);
+  // Diesmal eingelagert: dann beim nächsten Bon auch.
+  if (source) handle.prepare('DELETE FROM skipped_names WHERE name = ?').run(source);
   if (source && source !== sourceKey(product.name)) {
     handle.prepare(`INSERT INTO known_names (name, product_id) VALUES (?, ?)
       ON CONFLICT(name) DO UPDATE SET product_id = excluded.product_id`).run(source, product.id);

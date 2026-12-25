@@ -9,7 +9,7 @@ import { seedDefaults } from '../db/seed.js';
 export const backupRouter = Router();
 
 /** Reihenfolge ist wichtig: beim Einspielen müssen Verweise schon existieren. */
-const TABLES = ['locations', 'categories', 'products', 'stock_items', 'movements', 'shopping_items', 'food_links', 'known_names', 'settings'];
+const TABLES = ['locations', 'categories', 'products', 'stock_items', 'movements', 'shopping_items', 'food_links', 'known_names', 'skipped_names', 'settings'];
 
 /** Vollständiger Datenbestand als JSON – die Sicherung für den Haushalt. */
 export function exportSnapshot() {

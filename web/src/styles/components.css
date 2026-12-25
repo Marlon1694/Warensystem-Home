@@ -363,6 +363,8 @@ button.list__item:active, a.list__item:active { background: var(--surface-sunken
 
 .chips::-webkit-scrollbar { display: none; }
 
+.chips--wrap { flex-wrap: wrap; overflow: visible; }
+
 .chip {
   flex: none;
   min-height: 36px;

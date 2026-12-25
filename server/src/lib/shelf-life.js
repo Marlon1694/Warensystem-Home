@@ -91,6 +91,12 @@ export function usualPlace(name, category) {
   return fridge !== null && fridge > pantry ? 'fridge' : 'pantry';
 }
 
+/** Gefriergut und rohes Fleisch: das wandert meist ins Lager, nicht auf den Tisch. */
+export function usuallyStored(name, category) {
+  const row = find(name, category);
+  return Boolean(row) && (row[4] === 'tk' || (row[4] === 'fleisch' && row[1] <= 3));
+}
+
 /** Passende Warengruppe unter denen des Haushalts; die Namen darf er ändern. */
 export function usualCategory(name, categories) {
   const group = find(name)?.[4];

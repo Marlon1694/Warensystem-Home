@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -34,6 +34,8 @@ const { createApp } = await import('../src/index.js');
 const { seedDefaults } = await import('../src/db/seed.js');
 const { closeDatabase, db } = await import('../src/db/index.js');
 const { assign, parseOrder, usefulLines } = await import('../src/lib/order-text.js');
+
+const { usuallyStored } = await import('../src/lib/shelf-life.js');
 
 let server;
 let base;
@@ -293,5 +295,33 @@ describe('Gemini', () => {
       assert.ok(!JSON.stringify((await api('GET', path)).body).includes('"gut"'), path);
     }
     assert.equal((await api('DELETE', '/intake/ai')).body.has_key, false);
+  });
+});
+
+describe('Nur Lagerware', () => {
+  const bon = { text: 'BRÖTCHEN  1,20 B\nPIZZA SALAMI  2,99 B' };
+  const skips = async () => (await api('POST', '/intake/receipt', bon)).body.items.map((item) => Boolean(item.skip));
+
+  it('merkt sich, was draußen bleibt, und was doch hineinkommt', async () => {
+    assert.deepEqual(await skips(), [false, false]);
+    const { status: code, body } = await api('POST', '/intake/store', { items: [], skipped: ['Brötchen', 'Pizza Salami'] });
+    assert.deepEqual([code, body.stored], [201, 0]);
+    assert.deepEqual(await skips(), [true, true]);
+    await api('POST', '/intake/store', { items: [{ name: 'Pizza Salami', source: 'Pizza Salami', quantity: 1, location_id: 2 }], skipped: ['Brötchen'] });
+    assert.deepEqual(await skips(), [true, false]);
+    assert.equal((await api('POST', '/intake/store', { items: [], skipped: [] })).status, 400);
+  });
+
+  it('erkennt Gefriergut und rohes Fleisch', () => {
+    assert.deepEqual(['Rinderhack', 'Pizza Salami', 'Lachsfilet', 'Joghurt', 'Brötchen', 'Salami', 'Schwämme'].map((name) => usuallyStored(name)), [true, true, true, false, false, false, false]);
+  });
+
+  it('speichert jeden Schalter der Oberfläche', async () => {
+    const source = readFileSync(new URL('../../web/src/lib/features.ts', import.meta.url), 'utf8');
+    const keys = [...source.matchAll(/^  (\w+): \{ label/gm)].map((match) => match[1]);
+    assert.ok(keys.length >= 9);
+    const wanted = Object.fromEntries(keys.map((key) => [key, false]));
+    await api('PUT', '/settings', { features: wanted });
+    assert.deepEqual(JSON.parse((await api('GET', '/settings')).body.features), wanted);
   });
 });

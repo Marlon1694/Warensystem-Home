@@ -18,7 +18,7 @@ import { demoPlan, demoRecipe, demoRecipes, type FoodLink } from './cooking';
 import { buildPackage, HA_DEFAULTS } from '../../../server/src/lib/ha-package.js';
 
 // @ts-expect-error JavaScript ohne Typangaben
-import { assign, content, parseOrder } from '../../../server/src/lib/order-text.js';
+import { assign, content, parseOrder, sourceKey } from '../../../server/src/lib/order-text.js';
 // @ts-expect-error JavaScript ohne Typangaben
 import { parseReceipt, receiptDate } from '../../../server/src/lib/receipt-text.js';
 import { DEMO_RECEIPT } from './receipt-ocr';
@@ -1155,7 +1155,8 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['POST', /^\/intake\/ai\/text$/, (_p, body) => ({ items: parseOrder(body.text).map((row: Row) => assign(row, stocked())) })],
   ['POST', /^\/intake\/(ai\/)?receipt$/, (_p, body) => {
     const { items, check } = parseReceipt(body.text ?? DEMO_RECEIPT);
-    return { items: items.map((row: Row) => assign(row, stocked())), check, bought: receiptDate(body.text ?? '') };
+    const mark = (row: Row) => (skippedNames.has(sourceKey(row.source)) ? { ...row, skip: true } : row);
+    return { items: items.map((row: Row) => mark(assign(row, stocked()))), check, bought: receiptDate(body.text ?? '') };
   }],
   ['POST', /^\/intake\/ai\/days$/, () => ({ days: {} })],
   ['POST', /^\/intake\/codes$/, (_p, body) => ({
@@ -1177,6 +1178,8 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['PUT', /^\/intake\/ai$/, () => { store.settings.gemini_enabled = '1'; return geminiConfig(); }],
   ['DELETE', /^\/intake\/ai$/, () => { store.settings.gemini_enabled = '0'; return geminiConfig(); }],
   ['POST', /^\/intake\/store$/, (_p, body) => {
+    for (const name of body.skipped ?? []) skippedNames.add(sourceKey(name));
+    for (const item of body.items as Row[]) skippedNames.delete(sourceKey(item.source));
     const fresh = new Map<string, Row>();
     let created = 0;
     for (const item of body.items as Row[]) {
@@ -1244,6 +1247,7 @@ const mealieConfig = () => {
 };
 
 /** Was eine Buchung ist und sich deshalb zurücknehmen lässt. */
+const skippedNames = new Set<string>();
 const BOOKING = /^\/(intake\/store$|stock\/|shopping\/\d+(\/purchase)?$|mealie\/recipes\/[^/]+\/cooked$)/;
 
 function dispatchUndoable(method: string, path: string, body: Row, query: URLSearchParams) {

@@ -63,6 +63,9 @@ Datum, Lagerort, weiter. Unbekanntes wird dabei gleich angelegt.
   jedem Foto selbst, was es ist. Gelesen wird auf dem Gerät.
 - **Kassenbon:** Die App liest Artikel, Mengen und Preise. Zur Probe vergleicht sie ihre Summe mit der auf dem Bon.
   Wer eine Abkürzung einmal einem Artikel zuordnet, muss es nicht wieder tun.
+- **Nur Lagerware:** Wer nur Gefriergut und Vorräte verwaltet, schaltet das unter
+  Erweiterungen ein. Vom Bon werden dann nur eigene Artikel, Gefriergut und rohes
+  Fleisch vorgeschlagen, der Rest bleibt draußen. Die Auswahl wird gemerkt.
 - **Packungen:** Mehrere je Foto sind in Ordnung, alle Barcodes werden gelesen und
   gezählt.
 - **Bestellung:** Den Text der Bestellbestätigung einfügen, etwa vom Fleischversand.

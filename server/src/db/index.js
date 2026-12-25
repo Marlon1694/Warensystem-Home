@@ -122,6 +122,14 @@ const migrations = [
       );
     `),
   },
+  {
+    version: 5,
+    name: 'Gemerkte Alltagsware',
+    up: (db) => db.exec(`
+      -- Steht auf dem Bon, wird aber nicht eingelagert.
+      CREATE TABLE skipped_names (name TEXT PRIMARY KEY);
+    `),
+  },
 ];
 
 let instance = null;

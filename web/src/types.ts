@@ -285,6 +285,8 @@ export interface IntakeItem {
   price: number | null;
   category: string | null;
   storage: 'fridge' | 'freezer' | 'pantry' | null;
+  /** Blieb zuletzt draußen. */
+  skip?: boolean;
   /** Wortlaut auf Bon oder Bestellung, damit eine Zuordnung gemerkt wird. */
   source?: string;
   /** Haltbarkeit in Tagen laut Gemini. */
@@ -293,7 +295,7 @@ export interface IntakeItem {
 
 export interface ShelfDays { fridge: number | null; freezer: number | null; pantry: number | null }
 
-export type IntakeBooking = Omit<IntakeItem, 'sure' | 'maybe_id' | 'maybe_quantity' | 'category' | 'storage' | 'days'> & {
+export type IntakeBooking = Omit<IntakeItem, 'sure' | 'maybe_id' | 'maybe_quantity' | 'category' | 'storage' | 'days' | 'skip'> & {
   best_before_estimated: boolean;
   category_id: number | null;
   location_id: number | null;

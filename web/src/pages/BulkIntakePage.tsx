@@ -17,7 +17,7 @@ import { toUpload } from '../lib/photo-codes';
 import { sortPhotos } from '../lib/sort-photos';
 // Dieselbe Tabelle wie im Server.
 // @ts-expect-error JavaScript ohne Typangaben
-import { estimateDate, usualCategory, usualPlace } from '../../../server/src/lib/shelf-life.js';
+import { estimateDate, usualCategory, usualPlace, usuallyStored } from '../../../server/src/lib/shelf-life.js';
 import type { IntakeItem, Product, ShelfDays, StorageLocation } from '../types';
 
 interface Row extends IntakeItem {
@@ -28,6 +28,8 @@ interface Row extends IntakeItem {
   undated?: boolean;
   /** Kaufdatum laut Bon; ab dann zählt die geschätzte Haltbarkeit. */
   bought?: string | null;
+  /** Alltagsware vom Bon: wird nicht eingelagert. */
+  out?: boolean;
 }
 
 type Found = { items: IntakeItem[]; bought?: string | null; check?: { total: number; read: number } | null };
@@ -100,25 +102,32 @@ export function BulkIntakePage() {
     return { date, estimated: date !== null };
   }
 
-  function toRow(item: IntakeItem, bought: string | null = null): Row {
+  /** Beim ersten Mal rät die App, danach gilt, was zuletzt gewählt wurde. */
+  function staysOut(item: IntakeItem) {
+    if (!features.stock_only) return false;
+    return item.skip ?? !(item.product_id || item.storage === 'freezer' || usuallyStored(item.name, item.category));
+  }
+
+  function toRow(item: IntakeItem, bought: string | null = null, receipt = false): Row {
     const product = products.data?.find((row) => row.id === item.product_id);
     return {
       ...item,
       key: `${Date.now()}-${counter += 1}`,
       bought,
+      out: receipt && staysOut(item),
       category_id: categories.data?.find((row) => row.name === item.category)?.id ?? usualCategory(item.name, categories.data ?? [])?.id ?? null,
       location_id: product?.default_location_id ?? placeFor(item.storage ?? usualPlace(item.name, item.category), locations.data ?? []),
     };
   }
 
   /** Hängt Gefundenes an. Ein schon erfasster Barcode kommt nicht doppelt, bekommt aber einen Namen. */
-  function add({ items, bought = null }: Found): Row[] {
+  function add({ items, bought = null }: Found, receipt = false): Row[] {
     const known = latest.current.map((row) => {
       const named = row.barcode && !row.name.trim() ? items.find((item) => item.barcode === row.barcode) : undefined;
       // Gezählt haben die Barcodes schon, das bleibt.
       return named ? { ...toRow(named), key: row.key, product_id: null, maybe_id: named.product_id ?? named.maybe_id ?? null, quantity: row.quantity, sure: false } : row;
     });
-    const fresh = items.filter((item) => !item.barcode || !known.some((row) => row.barcode === item.barcode)).map((item) => toRow(item, bought));
+    const fresh = items.filter((item) => !item.barcode || !known.some((row) => row.barcode === item.barcode)).map((item) => toRow(item, bought, receipt));
     const next = [...known, ...fresh];
     latest.current = next;
     setRows(next);
@@ -170,7 +179,7 @@ export function BulkIntakePage() {
       if (codes.length > 0) all = add(await api.post<Found>('/intake/codes', { codes }));
       if (receipt) {
         const found = await api.post<Found>('/intake/receipt', { text: receipt });
-        all = add(found);
+        all = add(found, true);
         judge(found);
       }
       if (ai) {
@@ -178,7 +187,9 @@ export function BulkIntakePage() {
         const images = await uploads(files);
         const known = all.map((row) => row.name).filter(Boolean);
         const unnamed = all.filter((row) => !row.name.trim() && row.barcode).map((row) => row.barcode);
-        all = add(await api.post<Found>('/intake/ai/photos', { images, known, unnamed }));
+        const found = await api.post<Found>('/intake/ai/photos', { images, known, unnamed });
+        // Ein Kaufdatum steht nur auf dem Bon.
+        all = add(found, Boolean(found.bought));
       }
       seen += all.length - before;
       if (blank > 0 && seen > 0) toast.warn(blank === 1 ? 'Auf einem Foto war nichts zu erkennen' : `Auf ${blank} Fotos war nichts zu erkennen`);
@@ -196,13 +207,16 @@ export function BulkIntakePage() {
     }, 'Darin habe ich keine Artikel gefunden.');
   }
 
-  const open = rows.filter((row) => !row.name.trim() || !row.location_id);
-  const unknown = rows.filter((row) => row.name.trim() && row.location_id && !row.undated && !row.days && !dateOf(row).date).map((row) => row.name);
-  const guessed = rows.some((row) => dateOf(row).estimated);
+  const inside = rows.filter((row) => !row.out);
+  const outside = rows.filter((row) => row.out);
+  const setOut = (key: string, out: boolean) => setRows(rows.map((row) => (row.key === key ? { ...row, out } : row)));
+  const open = inside.filter((row) => !row.name.trim() || !row.location_id);
+  const unknown = inside.filter((row) => row.name.trim() && row.location_id && !row.undated && !row.days && !dateOf(row).date).map((row) => row.name);
+  const guessed = inside.some((row) => dateOf(row).estimated);
   const current = rows.find((row) => row.key === editing) ?? null;
 
   function store() {
-    storeMany.mutate(rows.map((row) => ({
+    storeMany.mutate({ skipped: outside.map((row) => row.source || row.name), items: inside.map((row) => ({
       product_id: row.product_id,
       name: row.name.trim(),
       brand: row.brand,
@@ -217,9 +231,13 @@ export function BulkIntakePage() {
       price: row.price,
       category_id: row.category_id,
       location_id: row.location_id,
-    })), {
+    })) }, {
       onSuccess: (result) => {
         setRows([]);
+        if (result.stored === 0) {
+          toast.notify('Auswahl gemerkt');
+          return;
+        }
         toast.notify(`${result.stored} Artikel eingelagert`, result.undo);
         navigate('/bestand');
       },
@@ -244,8 +262,9 @@ export function BulkIntakePage() {
               </select>
             </Field>
 
-            <ul className="list" style={{ marginTop: 'var(--space-3)' }}>
-              {rows.map((row) => {
+            {inside.length === 0 ? <p className="small secondary" style={{ marginTop: 'var(--space-3)' }}>Nichts davon sieht nach Lagerware aus. Was doch ins Lager soll, unten antippen.</p> : null}
+            <ul className="list" hidden={inside.length === 0} style={{ marginTop: 'var(--space-3)' }}>
+              {inside.map((row) => {
                 const product = products.data?.find((entry) => entry.id === row.product_id);
                 const place = locations.data?.find((entry) => entry.id === row.location_id)?.name;
                 const { date, estimated } = dateOf(row);
@@ -272,6 +291,17 @@ export function BulkIntakePage() {
               })}
             </ul>
 
+            {outside.length > 0 ? (
+              <section aria-labelledby="outside-heading" style={{ marginTop: 'var(--space-4)' }}>
+                <h3 id="outside-heading">Bleibt draußen</h3>
+                <p className="small secondary">Antippen, was doch ins Lager soll. Die App merkt es sich für den nächsten Bon.</p>
+                <div className="chips chips--wrap" style={{ marginTop: 'var(--space-2)' }}>
+                  {outside.map((row) => (
+                    <button key={row.key} type="button" className="chip" aria-label={`${row.name} doch einlagern`} onClick={() => setOut(row.key, false)}>+ {row.name}</button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
             {guessed ? <p className="small secondary" style={{ marginTop: 'var(--space-3)' }}>„ca.“ heißt geschätzt. Auf der Packung steht das richtige Datum, bei Fleisch und Fisch bitte immer nachsehen.</p> : null}
             {ai && features.estimate_date && unknown.length > 0 ? (
               <button type="button" className="btn btn--block" style={{ marginTop: 'var(--space-3)' }} disabled={busy !== null} onClick={() => guessDays(unknown)}>
@@ -281,7 +311,7 @@ export function BulkIntakePage() {
             {open.length > 0 ? <p className="small secondary" style={{ marginTop: 'var(--space-3)' }}>Bei {open.length} {open.length === 1 ? 'Artikel fehlt' : 'Artikeln fehlt'} noch Name oder Lagerort. Zum Ergänzen antippen.</p> : null}
             {storeMany.isError ? <p className="notice notice--critical" role="alert" style={{ marginTop: 'var(--space-3)' }}>{storeMany.error.message}</p> : null}
             <button type="button" className="btn btn--primary btn--block" style={{ marginTop: 'var(--space-3)' }} disabled={open.length > 0 || storeMany.isPending || busy !== null} onClick={store}>
-              {storeMany.isPending ? <span className="spinner" /> : `${rows.length} Artikel einlagern`}
+              {storeMany.isPending ? <span className="spinner" /> : inside.length > 0 ? `${inside.length} Artikel einlagern` : 'Nichts einlagern, Auswahl merken'}
             </button>
           </section>
         ) : null}
@@ -322,7 +352,7 @@ export function BulkIntakePage() {
           products={products.data ?? []}
           date={dateOf(current)}
           onClose={() => setEditing(null)}
-          onRemove={() => { setRows(rows.filter((row) => row.key !== current.key)); setEditing(null); }}
+          onRemove={() => { if (features.stock_only && current.name.trim()) setOut(current.key, true); else setRows(rows.filter((row) => row.key !== current.key)); setEditing(null); }}
           onSave={(next) => { setRows(rows.map((row) => (row.key === next.key ? next : row))); setEditing(null); }}
         />
       ) : null}

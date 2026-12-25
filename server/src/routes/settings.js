@@ -88,7 +88,7 @@ function cleanOptions(type, raw) {
 }
 
 /** Abschaltbare Funktionen. Fehlt ein Eintrag, gilt die Vorgabe der Oberfläche. */
-const FEATURES = ['put_away', 'scan_date', 'opened', 'min_stock', 'labels', 'home_assistant'];
+const FEATURES = ['put_away', 'bulk', 'stock_only', 'scan_date', 'estimate_date', 'opened', 'min_stock', 'labels', 'home_assistant'];
 
 function parseFeatures(value) {
   const raw = typeof value === 'string' ? safeParse(value) : value;

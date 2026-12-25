@@ -386,7 +386,7 @@ export function useMinStockHints(enabled: boolean) {
 /* ------------------------------------------------------------------------ */
 
 export function useStoreMany() {
-  return useStockMutation((items: IntakeBooking[]) => api.post<{ stored: number; created: number; undo: Undo }>('/intake/store', { items }));
+  return useStockMutation((input: { items: IntakeBooking[]; skipped: string[] }) => api.post<{ stored: number; created: number; undo?: Undo }>('/intake/store', input));
 }
 
 export function useGeminiConfig() {
