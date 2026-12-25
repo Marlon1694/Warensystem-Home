@@ -19,6 +19,9 @@ import { buildPackage, HA_DEFAULTS } from '../../../server/src/lib/ha-package.js
 
 // @ts-expect-error JavaScript ohne Typangaben
 import { assign, content, parseOrder } from '../../../server/src/lib/order-text.js';
+// @ts-expect-error JavaScript ohne Typangaben
+import { parseReceipt, receiptDate } from '../../../server/src/lib/receipt-text.js';
+import { DEMO_RECEIPT } from './receipt-ocr';
 
 type Row = Record<string, any>;
 
@@ -210,6 +213,7 @@ function decorate(product: Row): Row {
     total_quantity: total,
     batch_count: batches.length,
     next_best_before: dates[0] ?? null,
+    next_estimated: dates[0] ? batches.find((row) => row.best_before === dates[0])?.best_before_estimated ?? 0 : 0,
     below_min_stock: product.min_stock > 0 && total < product.min_stock,
   };
 }
@@ -257,12 +261,13 @@ function bookPurchase(product: Row, input: Row) {
 
   const quantity = round3(Number(input.quantity));
   const bestBefore = input.best_before ?? defaultBestBefore(product);
+  const guessed = bestBefore && (!input.best_before || input.best_before_estimated) ? 1 : 0;
 
   const existing = store.stock.find((row) =>
     row.product_id === product.id &&
     row.location_id === locationId &&
     row.opened === 0 &&
-    (row.best_before ?? null) === (bestBefore ?? null));
+    (row.best_before ?? null) === (bestBefore ?? null) && (row.best_before_estimated ?? 0) === guessed);
 
   let batch: Row;
   if (existing && !input.opened) {
@@ -279,6 +284,7 @@ function bookPurchase(product: Row, input: Row) {
       quantity,
       unit: product.unit,
       best_before: bestBefore ?? null,
+      best_before_estimated: guessed,
       opened: input.opened ? 1 : 0,
       price: input.price ?? null,
       note: input.note ?? null,
@@ -821,6 +827,7 @@ const routes: Array<[string, RegExp, Handler]> = [
           quantity: batch.quantity,
           unit: batch.unit,
           best_before: batch.best_before,
+          best_before_estimated: batch.best_before_estimated ?? 0,
           opened: batch.opened === 1,
           location_name: location?.name ?? '',
           location_kind: location?.kind ?? 'other',
@@ -892,7 +899,10 @@ const routes: Array<[string, RegExp, Handler]> = [
 
     if (body.quantity !== undefined) batch.quantity = round3(Number(body.quantity));
     if (body.location_id !== undefined) batch.location_id = Number(body.location_id);
-    if (body.best_before !== undefined) batch.best_before = body.best_before;
+    if (body.best_before !== undefined) {
+      if ((body.best_before || null) !== batch.best_before) batch.best_before_estimated = 0;
+      batch.best_before = body.best_before;
+    }
     if (body.opened !== undefined) batch.opened = body.opened ? 1 : 0;
 
     syncAutoShoppingItem(productId);
@@ -1143,6 +1153,11 @@ const routes: Array<[string, RegExp, Handler]> = [
 
   ['POST', /^\/intake\/text$/, (_p, body) => ({ items: parseOrder(body.text).map((row: Row) => assign(row, stocked())) })],
   ['POST', /^\/intake\/ai\/text$/, (_p, body) => ({ items: parseOrder(body.text).map((row: Row) => assign(row, stocked())) })],
+  ['POST', /^\/intake\/(ai\/)?receipt$/, (_p, body) => {
+    const { items, check } = parseReceipt(body.text ?? DEMO_RECEIPT);
+    return { items: items.map((row: Row) => assign(row, stocked())), check, bought: receiptDate(body.text ?? '') };
+  }],
+  ['POST', /^\/intake\/ai\/days$/, () => ({ days: {} })],
   ['POST', /^\/intake\/codes$/, (_p, body) => ({
     items: body.codes.map(({ code, count }: Row) => {
       const known = store.products.find((row) => row.barcode === code);

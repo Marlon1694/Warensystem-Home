@@ -12,6 +12,8 @@ const files = () => ({
     const name = `tesseract-core${kind}-lstm.wasm.js`;
     return [name, join(folder('tesseract.js-core'), name)];
   })),
+  // Datumsangaben brauchen nur Ziffern, Kassenbons auch Umlaute.
+  'deu.traineddata.gz': join(folder('@tesseract.js-data/deu'), '4.0.0_best_int/deu.traineddata.gz'),
   'eng.traineddata.gz': join(folder('@tesseract.js-data/eng'), '4.0.0_best_int/eng.traineddata.gz'),
 });
 

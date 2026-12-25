@@ -82,12 +82,15 @@ stockRouter.post('/purchase', (req, res) => {
   const product = requireRow('products', parseId(req.body?.product_id, 'product_id'), 'Artikel');
   const quantity = requireNumber(req.body, 'quantity', { min: 0.001 });
 
+  const given = optionalDate(req.body, 'best_before');
+
   const result = undoable(`${product.name} eingelagert`, [product.id], () => ({
     batch: bookPurchase({
       product,
       locationId: optionalInteger(req.body, 'location_id', { min: 1 }),
       quantity,
-      bestBefore: optionalDate(req.body, 'best_before') ?? defaultBestBefore(product),
+      bestBefore: given ?? defaultBestBefore(product),
+      estimated: given === null || optionalBoolean(req.body, 'best_before_estimated') === 1,
       price: optionalNumber(req.body, 'price', { min: 0 }),
       note: optionalText(req.body, 'note'),
       opened: optionalBoolean(req.body, 'opened') === 1,
@@ -190,6 +193,8 @@ stockRouter.patch('/batches/:id', (req, res) => {
       quantity: quantity === undefined ? undefined : round3(quantity),
       location_id: locationId,
       best_before: 'best_before' in body ? optionalDate(body, 'best_before') : undefined,
+      // Wer das Datum ändert, hat nachgesehen.
+      best_before_estimated: 'best_before' in body && (body.best_before || null) !== batch.best_before ? 0 : undefined,
       opened: opened === undefined ? undefined : opened,
       opened_at: opened === 1 && batch.opened === 0 ? now() : undefined,
       price: 'price' in body ? optionalNumber(body, 'price', { min: 0 }) : undefined,

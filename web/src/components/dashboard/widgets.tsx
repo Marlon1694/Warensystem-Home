@@ -180,7 +180,7 @@ function ExpiringWidget({ widget, warnDays }: WidgetProps) {
                         </span>
                       </span>
                     </span>
-                    <ExpiryBadge short bestBefore={batch.best_before} warnDays={effectiveWarnDays} />
+                    <ExpiryBadge short bestBefore={batch.best_before} estimated={Boolean(batch.best_before_estimated)} warnDays={effectiveWarnDays} />
                   </Link>
 
                   <button
@@ -438,7 +438,7 @@ function LocationStockWidget({ widget, warnDays }: WidgetProps) {
                 <div className="list__body">
                   <div className="list__title">{batch.product_name}</div>
                   <div style={{ marginTop: 4 }}>
-                    <ExpiryBadge bestBefore={batch.best_before} warnDays={warnDays} />
+                    <ExpiryBadge bestBefore={batch.best_before} estimated={Boolean(batch.best_before_estimated)} warnDays={warnDays} />
                   </div>
                 </div>
                 <span className="list__value">{formatQuantity(batch.quantity, batch.unit)}</span>

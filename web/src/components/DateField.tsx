@@ -8,17 +8,18 @@ import { watchForDate } from '../lib/date-camera';
 import { formatDate } from '../lib/format';
 
 /** Datumsfeld fürs MHD, auf Wunsch mit Kamera. */
-export function DateField({ id, value, onChange, label = 'Mindestens haltbar bis' }: {
+export function DateField({ id, value, onChange, label = 'Mindestens haltbar bis', hint }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   label?: string;
+  hint?: string | undefined;
 }) {
   const features = useFeatures();
   const [open, setOpen] = useState(false);
 
   return (
-    <Field label={label} htmlFor={id}>
+    <Field label={label} htmlFor={id} hint={hint}>
       <div className="row" style={{ gap: 'var(--space-2)' }}>
         <input id={id} type="date" className="input" value={value} onChange={(event) => onChange(event.target.value)} />
         {features.scan_date ? (

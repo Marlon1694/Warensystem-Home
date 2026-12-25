@@ -108,6 +108,20 @@ const migrations = [
       );
     `),
   },
+  {
+    version: 4,
+    name: 'Geschätzte Haltbarkeit, gemerkte Bon-Namen',
+    up: (db) => db.exec(`
+      -- 1: von der App geschätzt, nicht vom Etikett abgelesen.
+      ALTER TABLE stock_items ADD COLUMN best_before_estimated INTEGER NOT NULL DEFAULT 0;
+
+      -- "HAE.BRUST 600G" steht jedes Mal gleich auf dem Bon: einmal zuordnen genügt.
+      CREATE TABLE known_names (
+        name       TEXT PRIMARY KEY,
+        product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE
+      );
+    `),
+  },
 ];
 
 let instance = null;

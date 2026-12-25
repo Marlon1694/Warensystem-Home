@@ -7,7 +7,7 @@ prepareZXingModule({ overrides: { locateFile: (path: string, prefix: string) => 
 export interface SeenCode { code: string; count: number }
 
 /** Verkleinert ein Foto und dreht es so, wie es aufgenommen wurde. */
-async function draw(file: File, longest: number): Promise<HTMLCanvasElement> {
+export async function draw(file: File, longest: number): Promise<HTMLCanvasElement> {
   const image = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const scale = Math.min(1, longest / Math.max(image.width, image.height));
   const canvas = document.createElement('canvas');

@@ -7,8 +7,9 @@ import { useSettings } from '../api/hooks';
  */
 export const FEATURES = {
   put_away: { label: 'Einräumen', hint: 'Nach dem Einkauf einen Artikel nach dem anderen scannen.', preset: true },
-  bulk: { label: 'Mehrere auf einmal', hint: 'Aus Fotos mit Barcodes oder einer Bestellbestätigung.', preset: true },
+  bulk: { label: 'Mehrere auf einmal', hint: 'Aus Kassenbon, Fotos mit Barcodes oder Bestellbestätigung.', preset: true },
   scan_date: { label: 'MHD mit der Kamera lesen', hint: 'Kamera-Knopf neben jedem Datumsfeld.', preset: true },
+  estimate_date: { label: 'MHD schätzen', hint: 'Bei „Mehrere auf einmal“, wo kein Datum bekannt ist.', preset: true },
   opened: { label: 'Haltbarkeit nach dem Öffnen', hint: 'Geöffnete Packungen laufen früher ab.', preset: true },
   min_stock: { label: 'Mindestbestand vorschlagen', hint: 'Aus deinem Verbrauch, unter Auswertung.', preset: true },
   labels: { label: 'Etiketten mit QR-Code', hint: 'Für Eingefrorenes und Eingemachtes.', preset: true },

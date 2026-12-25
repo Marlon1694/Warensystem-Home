@@ -203,11 +203,18 @@ export function content(amount, unit) {
   return { content_amount: round3(amount * read.factor), content_unit: read.kind === 'mass' ? 'g' : 'ml' };
 }
 
+export const sourceKey = (name) => String(name ?? '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 160);
+
 /**
  * Sucht den passenden eigenen Artikel und rechnet die Menge in dessen Einheit
  * um: "2 × Rinderhack 500 g" sind bei einem Artikel in Gramm 1000.
  */
-export function assign(item, products) {
+export function assign(raw, products, known = new Map()) {
+  // Der ursprüngliche Wortlaut, damit eine Zuordnung beim nächsten Mal gilt.
+  const item = { ...raw, source: raw.source ?? raw.name };
+  const learned = products.find((product) => product.id === known.get(sourceKey(item.source)));
+  if (learned && !item.barcode) return { ...item, product_id: learned.id, sure: true, ...convert(item, learned) };
+
   let best = null;
   let level = 0;
   for (const product of products) {

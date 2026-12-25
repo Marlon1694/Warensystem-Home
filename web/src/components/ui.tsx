@@ -111,14 +111,17 @@ export function ExpiryBadge({
   bestBefore,
   warnDays,
   short = false,
+  estimated = false,
 }: {
   bestBefore: string | null;
+  /** Von der App geschätzt statt abgelesen. */
+  estimated?: boolean;
   warnDays: number;
   /** Kurzform fürs Zeilenende; vorgelesen wird weiterhin der ganze Satz. */
   short?: boolean;
 }) {
   const level = expiryLevel(bestBefore, warnDays);
-  const text = expiryText(bestBefore);
+  const text = expiryText(bestBefore) + (estimated && bestBefore ? ', geschätzt' : '');
 
   return (
     <span className={EXPIRY_BADGE_CLASS[level]}>

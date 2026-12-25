@@ -43,6 +43,8 @@ export interface Product {
   total_quantity: number;
   batch_count: number;
   next_best_before: string | null;
+  /** 1, wenn dieses Datum nur geschätzt ist. */
+  next_estimated?: number;
   below_min_stock: boolean;
 }
 
@@ -55,6 +57,7 @@ export interface StockBatch {
   quantity: number;
   unit: string;
   best_before: string | null;
+  best_before_estimated?: number;
   opened: boolean;
   price: number | null;
   note: string | null;
@@ -93,6 +96,7 @@ export interface ExpiringBatch {
   quantity: number;
   unit: string;
   best_before: string;
+  best_before_estimated?: number;
   opened: boolean;
   location_name: string;
   location_kind: LocationKind;
@@ -281,9 +285,16 @@ export interface IntakeItem {
   price: number | null;
   category: string | null;
   storage: 'fridge' | 'freezer' | 'pantry' | null;
+  /** Wortlaut auf Bon oder Bestellung, damit eine Zuordnung gemerkt wird. */
+  source?: string;
+  /** Haltbarkeit in Tagen laut Gemini. */
+  days?: ShelfDays;
 }
 
-export type IntakeBooking = Omit<IntakeItem, 'sure' | 'maybe_id' | 'maybe_quantity' | 'category' | 'storage'> & {
+export interface ShelfDays { fridge: number | null; freezer: number | null; pantry: number | null }
+
+export type IntakeBooking = Omit<IntakeItem, 'sure' | 'maybe_id' | 'maybe_quantity' | 'category' | 'storage' | 'days'> & {
+  best_before_estimated: boolean;
   category_id: number | null;
   location_id: number | null;
 };

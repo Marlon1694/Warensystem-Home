@@ -11,7 +11,7 @@ import {
   SearchInput,
 } from '../components/ui';
 import { IconChevron, IconPlus, IconStock } from '../components/Icons';
-import { useExpiring, useLocations, useOverview, useProducts } from '../api/hooks';
+import { useCategories, useExpiring, useLocations, useOverview, useProducts } from '../api/hooks';
 import { formatQuantity } from '../lib/format';
 
 type StateFilter = 'alle' | 'bald' | 'abgelaufen' | 'mindestbestand';
@@ -31,7 +31,12 @@ export function StockPage() {
   const locationId = params.get('ort') ? Number(params.get('ort')) : null;
   const stateFilter = (params.get('filter') as StateFilter | null) ?? 'alle';
 
+  /** Gewählte Warengruppen; "ohne" steht für Artikel ohne Gruppe. */
+  const groupParam = params.get('gruppe') ?? '';
+  const groups = useMemo(() => groupParam.split(',').filter(Boolean), [groupParam]);
+
   const locations = useLocations();
+  const categories = useCategories();
   const overview = useOverview();
   const warnDays = overview.data?.warn_days ?? 5;
 
@@ -44,21 +49,27 @@ export function StockPage() {
   });
   const expiring = useExpiring(stateFilter === 'abgelaufen' ? 0 : undefined);
 
-  const visibleProducts = useMemo(() => {
-    if (!products.data) return [];
-    if (stateFilter === 'mindestbestand') return products.data.filter((item) => item.below_min_stock);
-    return products.data;
-  }, [products.data, stateFilter]);
+  /** Posten tragen nur den Namen der Gruppe, Artikel auch; der Name ist eindeutig genug. */
+  const inGroup = useMemo(() => {
+    if (groups.length === 0) return () => true;
+    const names = new Set(categories.data?.filter((row) => groups.includes(String(row.id))).map((row) => row.name));
+    return (name: string | null | undefined) => (name ? names.has(name) : groups.includes('ohne'));
+  }, [groups, categories.data]);
+
+  const visibleProducts = useMemo(() => (products.data ?? []).filter((item) =>
+    inGroup(item.category_name) && (stateFilter !== 'mindestbestand' || item.below_min_stock)),
+  [products.data, stateFilter, inGroup]);
 
   const visibleBatches = useMemo(() => {
     if (!expiring.data) return [];
 
     return expiring.data.filter((batch) => {
+      if (!inGroup(batch.category_name)) return false;
       if (locationId && batch.location_id !== locationId) return false;
       if (search && !batch.product_name.toLowerCase().includes(search.toLowerCase())) return false;
       return stateFilter === 'abgelaufen' ? batch.days_left < 0 : true;
     });
-  }, [expiring.data, locationId, search, stateFilter]);
+  }, [expiring.data, locationId, search, stateFilter, inGroup]);
 
   function updateParam(key: string, value: string | null) {
     const next = new URLSearchParams(params);
@@ -66,6 +77,16 @@ export function StockPage() {
     else next.set(key, value);
     setParams(next, { replace: true });
   }
+
+  function toggleGroup(key: string) {
+    const next = groups.includes(key) ? groups.filter((entry) => entry !== key) : [...groups, key];
+    updateParam('gruppe', next.join(',') || null);
+  }
+
+  const groupOptions = [
+    ...(categories.data ?? []).filter((row) => row.article_count > 0 || groups.includes(String(row.id))).map((row) => ({ key: String(row.id), label: row.name })),
+    { key: 'ohne', label: 'Ohne Kategorie' },
+  ];
 
   const locationName = locations.data?.find((item) => item.id === locationId)?.name;
   const isLoading = showsBatches ? expiring.isPending : products.isPending;
@@ -98,6 +119,15 @@ export function StockPage() {
           ]}
         />
 
+        {categories.data ? (
+          <div className="chips" role="group" aria-label="Kategorien">
+            <button type="button" className="chip" aria-pressed={groups.length === 0} onClick={() => updateParam('gruppe', null)}>Alle Kategorien</button>
+            {groupOptions.map(({ key, label }) => (
+              <button key={key} type="button" className="chip" aria-pressed={groups.includes(key)} onClick={() => toggleGroup(key)}>{label}</button>
+            ))}
+          </div>
+        ) : null}
+
         <ChipGroup
           label="Zustand"
           value={stateFilter}
@@ -119,7 +149,7 @@ export function StockPage() {
           visibleBatches.length === 0 ? (
             <div className="card">
               <EmptyState
-                title={stateFilter === 'abgelaufen' ? 'Nichts ist abgelaufen' : 'Nichts läuft bald ab'}
+                title={groups.length > 0 || locationId ? 'Nichts in dieser Auswahl' : stateFilter === 'abgelaufen' ? 'Nichts ist abgelaufen' : 'Nichts läuft bald ab'}
                 hint="Gut gewirtschaftet."
               />
             </div>
@@ -139,7 +169,7 @@ export function StockPage() {
                         <span className="truncate">{batch.location_name}</span>
                       </div>
                       <div style={{ marginTop: 5 }}>
-                        <ExpiryBadge bestBefore={batch.best_before} warnDays={warnDays} />
+                        <ExpiryBadge bestBefore={batch.best_before} estimated={Boolean(batch.best_before_estimated)} warnDays={warnDays} />
                       </div>
                     </div>
                     <span className="list__value">{formatQuantity(batch.quantity, batch.unit)}</span>
@@ -155,11 +185,12 @@ export function StockPage() {
           visibleProducts.length === 0 ? (
             <div className="card">
               <EmptyState
-                icon={search ? <IconStock size={30} /> : <GroceryBag className="empty__art" />}
-                title={search ? 'Kein Treffer' : 'Noch nichts erfasst'}
+                icon={search || groups.length > 0 ? <IconStock size={30} /> : <GroceryBag className="empty__art" />}
+                title={search ? 'Kein Treffer' : groups.length > 0 ? 'Nichts in dieser Auswahl' : 'Noch nichts erfasst'}
                 hint={
                   search
                     ? 'Andere Schreibweise versuchen oder den Artikel neu anlegen.'
+                    : groups.length > 0 ? 'Andere Kategorie oder anderen Lagerort wählen.'
                     : 'Artikel anlegen oder einen Barcode scannen, um loszulegen.'
                 }
                 action={
@@ -191,7 +222,7 @@ export function StockPage() {
                         </div>
                       ) : product.next_best_before ? (
                         <div style={{ marginTop: 5 }}>
-                          <ExpiryBadge bestBefore={product.next_best_before} warnDays={warnDays} />
+                          <ExpiryBadge bestBefore={product.next_best_before} estimated={Boolean(product.next_estimated)} warnDays={warnDays} />
                         </div>
                       ) : null}
                     </div>

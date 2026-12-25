@@ -203,6 +203,28 @@ describe('Gesammelt einlagern', () => {
     assert.equal((await api('GET', '/products?search=Speck')).body.length, 0);
   });
 
+  it('merkt sich den Bon-Namen und kennzeichnet geschätzte Daten', async () => {
+    const receipt = async () => (await api('POST', '/intake/receipt', { text: 'HAE.SCHENK. 600G 4,99 B\nSUMME 4,99' })).body.items[0];
+    const first = await receipt();
+    assert.equal(first.product_id, null);
+    const id = await product({ name: 'Hähnchenschenkel', unit: 'g' });
+    await api('POST', '/intake/store', { items: [{ ...first, product_id: id, quantity: 600, location_id: 1, best_before: '2027-01-02', best_before_estimated: true }] });
+    const again = await receipt();
+    assert.deepEqual([again.product_id, again.quantity, again.sure], [id, 600, true]);
+
+    const read = async () => (await api('GET', `/products/${id}`)).body;
+    let view = await read();
+    assert.deepEqual([view.next_estimated, view.batches[0].best_before_estimated], [1, 1]);
+    // Ein abgelesenes Datum am selben Tag bleibt ein eigener Posten.
+    await api('POST', '/stock/purchase', { product_id: id, quantity: 100, best_before: '2027-01-02' });
+    assert.equal((await read()).batches.length, 2);
+    await api('PATCH', `/stock/batches/${view.batches[0].id}`, { quantity: 500, best_before: '2027-01-02' });
+    assert.equal((await read()).batches.find((row) => row.id === view.batches[0].id).best_before_estimated, 1);
+    await api('PATCH', `/stock/batches/${view.batches[0].id}`, { best_before: '2027-01-09' });
+    view = await read();
+    assert.deepEqual(view.batches.map((row) => row.best_before_estimated), [0, 0]);
+  });
+
   it('erkennt eigene Barcodes und zählt Packungen', async () => {
     const id = await product({ name: 'Joghurt', barcode: '4001234567891', unit: 'g', package_size: 500 });
     const { body } = await api('POST', '/intake/codes', { codes: [{ code: '4001234567891', count: 2 }, { code: '4311501044179', count: 1 }] });
@@ -244,6 +266,16 @@ describe('Gemini', () => {
     reply = { items: [{ name: 'Senf', count: 1, barcode: '4001234567891' }, { name: 'Ketchup', count: 1, barcode: '4311501044179' }] };
     const { body } = await api('POST', '/intake/ai/photos', { images: [photo], unnamed: ['4001234567891'] });
     assert.deepEqual(body.items.map((row) => row.barcode), ['4001234567891', null]);
+  });
+
+  it('liest den Bon mit Abkürzungen, Datum und Haltbarkeit', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    reply = { purchase_date: today, items: [{ name: 'Hähnchenbrust', source: 'HAE.BRUST', count: 1, fridge_days: 3, freezer_days: 0, pantry_days: 99999 }] };
+    const { body } = await api('POST', '/intake/ai/receipt', { images: [photo] });
+    assert.equal(body.bought, today);
+    assert.deepEqual([body.items[0].source, body.items[0].days], ['HAE.BRUST', { fridge: 3, freezer: null, pantry: null }]);
+    reply = { items: [{ name: 'Tempeh', source: 'Tempeh', count: 1, fridge_days: 12 }, { name: 'x', source: 'fremd', count: 1 }] };
+    assert.deepEqual((await api('POST', '/intake/ai/days', { names: ['Tempeh'] })).body.days, { Tempeh: { fridge: 12, freezer: null, pantry: null } });
   });
 
   it('weicht bei Überlastung aus und meldet sonst den ersten Fehler', async () => {

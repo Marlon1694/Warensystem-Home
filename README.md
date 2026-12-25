@@ -59,6 +59,9 @@ Datum, Lagerort, weiter. Unbekanntes wird dabei gleich angelegt.
 
 **Mehrere auf einmal.** Unter „Einräumen“ für den ganzen Einkauf:
 
+- **Kassenbon:** Abfotografieren, die App liest Artikel, Mengen und Preise. Auch das
+  geschieht auf dem Gerät. Zur Probe vergleicht sie ihre Summe mit der auf dem Bon.
+  Wer eine Abkürzung einmal einem Artikel zuordnet, muss es nicht wieder tun.
 - **Fotos:** Mehrere Packungen je Foto sind in Ordnung, alle Barcodes werden
   gelesen und gezählt. Das geschieht auf dem Gerät.
 - **Bestellung:** Den Text der Bestellbestätigung einfügen, etwa vom Fleischversand.
@@ -68,6 +71,15 @@ Datum, Lagerort, weiter. Unbekanntes wird dabei gleich angelegt.
 Danach kommt eine Liste zum Prüfen. Gebucht wird erst auf Knopfdruck, und alles
 lässt sich mit einem Tippen zurücknehmen. Was es noch nicht gibt, wird angelegt.
 Mit [Gemini](#gemini) werden auch Lebensmittel ohne Barcode erkannt.
+
+**Haltbarkeit schätzen.** Wo beim gesammelten Einlagern kein Datum bekannt ist,
+schätzt die App es aus Artikel, Lagerort und Kaufdatum. Grundlage ist eine
+vorsichtige Tabelle, auf Wunsch zusätzlich Gemini; es gilt der kürzere Wert. Solche
+Angaben tragen überall den Zusatz „geschätzt“ und ersetzen den Blick auf die
+Packung nicht, vor allem nicht bei Fleisch und Fisch.
+
+**Nach Kategorien filtern.** Der Bestand lässt sich auf eine oder mehrere
+Kategorien eingrenzen, auch zusammen mit Lagerort und Zustand.
 
 **MHD mit der Kamera.** Der Kamera-Knopf neben jedem Datumsfeld liest das
 aufgedruckte Datum. Die Erkennung läuft auf dem Gerät, das Bild bleibt dort.
@@ -418,12 +430,13 @@ zum Smart Home. Nach geänderten Optionen die Datei neu erzeugen und ersetzen.
 
 ### Gemini
 
-Erkennt auf Fotos Lebensmittel ohne Barcode und liest Bestellungen, mit denen die
+Erkennt auf Fotos Lebensmittel ohne Barcode, schreibt Abkürzungen auf Kassenbons
+aus, schätzt Haltbarkeiten und liest Bestellungen, mit denen die
 App allein nicht zurechtkommt. Nötig ist ein API-Schlüssel aus Google AI Studio,
 einzutragen unter **Einstellungen → Gemini**. Je nach Tarif kostet die Nutzung etwas.
 
-Fotos oder Text gehen dabei an Google, aber nur, wenn man es beim Einlesen
-auswählt. Zeilen, die nach Anschrift oder Zahlung aussehen, lässt die App weg;
+Fotos oder Text gehen dabei an Google, aber nur, solange unter „Mehrere auf
+einmal“ der Schalter „Mit Gemini lesen“ an ist. Zeilen, die nach Anschrift oder Zahlung aussehen, lässt die App weg;
 verlassen sollte man sich darauf nicht. Der Schlüssel bleibt auf dem Server und
 steht nicht in Sicherungsdateien.
 
@@ -569,7 +582,7 @@ Alle Endpunkte liegen unter `/api` und sprechen JSON.
 | Auswertung | `GET /stats/overview`, `/stats/activity`, `/stats/top`, `/stats/waste`, `/stats/recent`, `/stats/min-stock` |
 | Rückgängig | `POST /undo/:token` – das Token steht in der Antwort jeder Buchung |
 | Mealie | `GET/PUT/DELETE /mealie/config`, `GET /mealie/recipes`, `GET /mealie/recipes/:slug`, `POST /mealie/recipes/:slug/cooked`, `GET /mealie/plan`, `POST /mealie/plan/shopping`, `PUT /mealie/links`, `GET /mealie/shopping` |
-| Mehrere auf einmal | `POST /intake/text`, `POST /intake/codes`, `POST /intake/store`, `GET/PUT/DELETE /intake/ai`, `POST /intake/ai/photos`, `POST /intake/ai/text` |
+| Mehrere auf einmal | `POST /intake/receipt`, `POST /intake/text`, `POST /intake/codes`, `POST /intake/store`, `GET/PUT/DELETE /intake/ai`, `POST /intake/ai/receipt`, `POST /intake/ai/days`, `POST /intake/ai/photos`, `POST /intake/ai/text` |
 | Home Assistant | `GET /ha/state`, `GET /ha/package`, `POST /ha/leer`, `POST /ha/frage` |
 | Barcode | `GET /barcode/:code` |
 | Einstellungen | `GET/PUT /settings`, `GET /settings/meta` (inkl. `dashboard_layout`) |

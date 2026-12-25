@@ -64,7 +64,8 @@ const PRODUCT_SELECT = `
     l.name  AS default_location_name,
     COALESCE(stock.total_quantity, 0) AS total_quantity,
     COALESCE(stock.batch_count, 0)    AS batch_count,
-    stock.next_best_before
+    stock.next_best_before,
+    COALESCE(stock.next_estimated, 0) AS next_estimated
   FROM products p
   LEFT JOIN categories c ON c.id = p.category_id
   LEFT JOIN locations  l ON l.id = p.default_location_id
@@ -73,7 +74,9 @@ const PRODUCT_SELECT = `
       product_id,
       SUM(quantity)    AS total_quantity,
       COUNT(*)         AS batch_count,
-      MIN(best_before) AS next_best_before
+      -- SQLite nimmt die Spalte daneben aus der Zeile mit dem kleinsten Datum.
+      MIN(best_before) AS next_best_before,
+      best_before_estimated AS next_estimated
     FROM stock_items
     WHERE quantity > 0
     GROUP BY product_id
@@ -153,7 +156,7 @@ export function listExpiring(days) {
 
   return db().prepare(`
     SELECT
-      s.id, s.product_id, s.location_id, s.quantity, s.unit, s.best_before, s.opened,
+      s.id, s.product_id, s.location_id, s.quantity, s.unit, s.best_before, s.best_before_estimated, s.opened,
       p.name AS product_name, p.brand, p.image_url,
       l.name AS location_name, l.kind AS location_kind,
       c.name AS category_name, c.color AS category_color,
@@ -186,19 +189,20 @@ function recordMovement(entry) {
  * Wareneingang. Ein Posten mit identischem Ort und MHD wird aufgestockt,
  * statt einen zweiten Eintrag mit denselben Eckdaten anzulegen.
  */
-export function bookPurchase({ product, locationId, quantity, bestBefore, price, note, opened }) {
+export function bookPurchase({ product, locationId, quantity, bestBefore, estimated = false, price, note, opened }) {
   const targetLocation = locationId ?? product.default_location_id;
   if (!targetLocation) {
     throw HttpError.badRequest('Kein Lagerort angegeben und kein Standardlagerort am Artikel hinterlegt');
   }
   requireRow('locations', targetLocation, 'Lagerort');
 
+  const guessed = estimated && bestBefore ? 1 : 0;
   const existing = db().prepare(`
     SELECT * FROM stock_items
     WHERE product_id = ? AND location_id = ? AND opened = 0
-      AND ((best_before IS NULL AND ? IS NULL) OR best_before = ?)
+      AND ((best_before IS NULL AND ? IS NULL) OR best_before = ?) AND best_before_estimated = ?
     LIMIT 1
-  `).get(product.id, targetLocation, bestBefore, bestBefore);
+  `).get(product.id, targetLocation, bestBefore, bestBefore, guessed);
 
   const batch = existing && !opened
     ? updateRow('stock_items', existing.id, {
@@ -211,6 +215,7 @@ export function bookPurchase({ product, locationId, quantity, bestBefore, price,
         quantity: round3(quantity),
         unit: product.unit,
         best_before: bestBefore,
+        best_before_estimated: guessed,
         opened: opened ? 1 : 0,
         opened_at: opened ? now() : null,
         price: price ?? null,
@@ -318,9 +323,9 @@ export function bookMove({ product, batch, toLocationId, quantity, note }) {
   const target = db().prepare(`
     SELECT * FROM stock_items
     WHERE product_id = ? AND location_id = ? AND opened = ?
-      AND ((best_before IS NULL AND ? IS NULL) OR best_before = ?)
+      AND ((best_before IS NULL AND ? IS NULL) OR best_before = ?) AND best_before_estimated = ?
     LIMIT 1
-  `).get(product.id, toLocationId, batch.opened, batch.best_before, batch.best_before);
+  `).get(product.id, toLocationId, batch.opened, batch.best_before, batch.best_before, batch.best_before_estimated);
 
   const moved = target
     ? updateRow('stock_items', target.id, { quantity: round3(target.quantity + quantity) })
@@ -330,6 +335,7 @@ export function bookMove({ product, batch, toLocationId, quantity, note }) {
         quantity: round3(quantity),
         unit: batch.unit,
         best_before: batch.best_before,
+        best_before_estimated: batch.best_before_estimated,
         opened: batch.opened,
         opened_at: batch.opened_at,
         price: batch.price ? round3((batch.price / batch.quantity) * quantity) : null,
@@ -385,6 +391,7 @@ export function bookOpen({ product, batch, quantity }) {
     unit: batch.unit,
     price: share,
     note: batch.note,
+    best_before_estimated: batch.best_before_estimated,
     ...opened,
   });
 }

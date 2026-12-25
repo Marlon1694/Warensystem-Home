@@ -34,10 +34,10 @@ export function GeminiSettingsPage() {
         }}
       >
         <p className="secondary">
-          Erkennt unter „Mehrere auf einmal“ Lebensmittel ohne Barcode, zum Beispiel Obst oder Fleisch, und liest schwierige Bestellungen.
+          Liest unter „Mehrere auf einmal“ Kassenbons samt Abkürzungen, erkennt Lebensmittel ohne Barcode und schätzt die Haltbarkeit.
         </p>
         <p className="notice notice--info">
-          Fotos und Text gehen dabei an Google, aber nur, wenn du es dort auswählst. Je nach Tarif kostet das etwas.
+          Fotos und Text gehen dabei an Google, aber nur, solange dort „Mit Gemini lesen“ an ist. Je nach Tarif kostet das etwas.
         </p>
         <Field label="API-Schlüssel" htmlFor="gemini-key" hint="Aus Google AI Studio. Er bleibt auf deinem Server.">
           <input id="gemini-key" className="input" type="password" autoComplete="off" placeholder={config.data.has_key ? 'Gespeichert' : ''} value={key} onChange={(event) => setKey(event.target.value)} />

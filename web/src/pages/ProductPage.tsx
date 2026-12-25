@@ -163,7 +163,7 @@ export function ProductPage() {
                       <div className="list__body">
                         <div className="list__title">{batch.location_name}</div>
                         <div style={{ marginTop: 4 }} className="row row--wrap" >
-                          <ExpiryBadge bestBefore={batch.best_before} warnDays={warnDays} />
+                          <ExpiryBadge bestBefore={batch.best_before} estimated={Boolean(batch.best_before_estimated)} warnDays={warnDays} />
                           {batch.opened ? <span className="badge badge--info">angebrochen</span> : null}
                         </div>
                       </div>

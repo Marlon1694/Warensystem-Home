@@ -20,6 +20,10 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('./src/demo/date-camera.ts', import.meta.url)),
       },
       {
+        find: /^(\.\.?\/)+lib\/receipt-ocr$/,
+        replacement: fileURLToPath(new URL('./src/demo/receipt-ocr.ts', import.meta.url)),
+      },
+      {
         find: /^(\.\.?\/)+lib\/photo-codes$/,
         replacement: fileURLToPath(new URL('./src/demo/photo-codes.ts', import.meta.url)),
       },

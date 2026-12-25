@@ -189,7 +189,7 @@ function useInvalidateStock() {
   const client = useQueryClient();
 
   return () => {
-    for (const key of ['products', 'product', 'batches', 'expiring', 'shopping', 'overview', 'activity', 'top', 'waste', 'recent', 'locations', 'settings', 'mealie', 'min-stock']) {
+    for (const key of ['products', 'product', 'batches', 'expiring', 'shopping', 'overview', 'activity', 'top', 'waste', 'recent', 'locations', 'categories', 'gemini', 'settings', 'mealie', 'min-stock']) {
       void client.invalidateQueries({ queryKey: [key] });
     }
   };

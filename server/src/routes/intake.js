@@ -4,8 +4,9 @@ import { HttpError } from '../lib/http.js';
 import { UNITS, bookPurchase, listProductsWithStock } from '../lib/domain.js';
 import { insertRow, requireRow, updateRow } from '../lib/repository.js';
 import { undoable } from '../lib/undo.js';
-import { MAX_ITEMS, assign, content, parseOrder, usefulLines } from '../lib/order-text.js';
-import { optionalDate, optionalEnum, optionalInteger, optionalNumber, optionalText, requireNumber, requireText } from '../lib/validate.js';
+import { MAX_ITEMS, assign, content, parseOrder, sourceKey, usefulLines } from '../lib/order-text.js';
+import { parseReceipt, receiptDate } from '../lib/receipt-text.js';
+import { optionalBoolean, optionalDate, optionalEnum, optionalInteger, optionalNumber, optionalText, requireNumber, requireText } from '../lib/validate.js';
 import { forgetGemini, geminiConfig, recognize, saveGemini } from '../integrations/gemini.js';
 import { lookupOpenFoodFacts } from './barcode.js';
 import { normalizeBarcode } from './products.js';
@@ -17,7 +18,8 @@ const MAX_PHOTOS = 8;
 
 const withProducts = (items) => {
   const products = listProductsWithStock();
-  return { items: items.map((item) => assign(item, products)) };
+  const known = new Map(db().prepare('SELECT name, product_id FROM known_names').all().map((row) => [row.name, row.product_id]));
+  return { items: items.map((item) => assign(item, products, known)) };
 };
 
 function readOrder(body) {
@@ -26,6 +28,13 @@ function readOrder(body) {
 }
 
 intakeRouter.post('/text', (req, res) => res.json(withProducts(parseOrder(readOrder(req.body)))));
+
+/** Der Text kommt aus der Zeichenerkennung auf dem Handy. */
+intakeRouter.post('/receipt', (req, res) => {
+  const text = readOrder(req.body);
+  const { items, check } = parseReceipt(text);
+  res.json({ ...withProducts(items), check, bought: receiptDate(text) });
+});
 
 intakeRouter.post('/codes', async (req, res) => {
   const seen = Array.isArray(req.body?.codes) ? req.body.codes.slice(0, MAX_ITEMS) : [];
@@ -55,6 +64,11 @@ intakeRouter.get('/ai', (req, res) => res.json(geminiConfig()));
 intakeRouter.put('/ai', async (req, res) => res.json(await saveGemini(req.body ?? {})));
 intakeRouter.delete('/ai', (req, res) => res.json(forgetGemini()));
 
+const daysFromAi = (raw) => Object.fromEntries(['fridge', 'freezer', 'pantry'].map((place) => {
+  const days = Math.round(Number(raw?.[`${place}_days`]));
+  return [place, days > 0 && days <= 1500 ? days : null];
+}));
+
 /** Der Antwort einer KI wird nicht mehr geglaubt als einer Eingabe von Hand. */
 function fromAi(raw, unnamed = []) {
   const name = String(raw?.name ?? '').trim().slice(0, 160);
@@ -72,10 +86,12 @@ function fromAi(raw, unnamed = []) {
     price: Number(raw.price) > 0 ? Number(raw.price) : null,
     category: String(raw.category ?? '') || null,
     storage: ['fridge', 'freezer', 'pantry'].includes(raw.storage) ? raw.storage : null,
+    source: String(raw.source ?? '').trim().slice(0, 160) || name,
+    days: daysFromAi(raw),
   }];
 }
 
-intakeRouter.post('/ai/photos', async (req, res) => {
+function readImages(req) {
   const images = Array.isArray(req.body?.images) ? req.body.images : [];
   if (images.length === 0 || images.length > MAX_PHOTOS) throw HttpError.badRequest(`Bitte 1 bis ${MAX_PHOTOS} Fotos auswählen`);
   for (const image of images) {
@@ -83,17 +99,36 @@ intakeRouter.post('/ai/photos', async (req, res) => {
       throw HttpError.badRequest('Das Foto ließ sich nicht lesen');
     }
   }
+  return images;
+}
+
+intakeRouter.post('/ai/receipt', async (req, res) => {
+  const found = await recognize('receipt', { images: readImages(req), categories: categoryNames() });
+  const date = String(found.purchase_date ?? '').split('-').reverse().join('.');
+  res.json({ ...withProducts(found.items.slice(0, MAX_ITEMS).flatMap((row) => fromAi(row))), bought: receiptDate(date) });
+});
+
+/** Haltbarkeit für Artikel, die die eingebaute Tabelle nicht kennt. */
+intakeRouter.post('/ai/days', async (req, res) => {
+  const names = (Array.isArray(req.body?.names) ? req.body.names : []).slice(0, MAX_ITEMS).map((name) => String(name).slice(0, 160).replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (names.length === 0) return res.json({ days: {} });
+  const found = await recognize('days', { text: names.join('\n') });
+  return res.json({ days: Object.fromEntries(found.items.filter((row) => names.includes(row?.source)).map((row) => [row.source, daysFromAi(row)])) });
+});
+
+intakeRouter.post('/ai/photos', async (req, res) => {
+  const images = readImages(req);
   const known = Array.isArray(req.body.known) ? req.body.known.slice(0, MAX_ITEMS).map((name) => String(name).slice(0, 160)) : [];
   const unnamed = Array.isArray(req.body.unnamed) ? req.body.unnamed.slice(0, MAX_ITEMS).map(normalizeBarcode).filter(Boolean) : [];
   const found = await recognize('photos', { images, known, unnamed, categories: categoryNames() });
-  res.json(withProducts(found.slice(0, MAX_ITEMS).flatMap((row) => fromAi(row, unnamed))));
+  res.json(withProducts(found.items.slice(0, MAX_ITEMS).flatMap((row) => fromAi(row, unnamed))));
 });
 
 intakeRouter.post('/ai/text', async (req, res) => {
   const order = usefulLines(readOrder(req.body)).filter(Boolean).join('\n');
   if (!order) return res.json({ items: [] });
   const found = await recognize('text', { text: order, categories: categoryNames() });
-  return res.json(withProducts(found.slice(0, MAX_ITEMS).flatMap((row) => fromAi(row))));
+  return res.json(withProducts(found.items.slice(0, MAX_ITEMS).flatMap((row) => fromAi(row))));
 });
 
 const categoryNames = () => db().prepare('SELECT name FROM categories ORDER BY id').all().map((row) => row.name);
@@ -163,10 +198,16 @@ function storeOne(handle, item, fresh, created) {
     locationId: location,
     quantity: requireNumber(item, 'quantity', { min: 0.001 }),
     bestBefore: optionalDate(item, 'best_before'),
+    estimated: optionalBoolean(item, 'best_before_estimated') === 1,
     price: optionalNumber(item, 'price', { min: 0 }),
     note: null,
     opened: false,
   });
+  const source = sourceKey(item.source);
+  if (source && source !== sourceKey(product.name)) {
+    handle.prepare(`INSERT INTO known_names (name, product_id) VALUES (?, ?)
+      ON CONFLICT(name) DO UPDATE SET product_id = excluded.product_id`).run(source, product.id);
+  }
   // Gekauft ist gekauft – der Eintrag auf der Liste hat sich damit erledigt.
   handle.prepare("DELETE FROM shopping_items WHERE product_id = ? AND (done = 1 OR source = 'manual')").run(product.id);
 }
